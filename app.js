@@ -425,11 +425,13 @@ ${L2.map(g => `<div class="log"><b>${esc(fmtD(g.date))} · ${esc(g.kind)}</b>${g
 function detailL() {
   const l = find(L, sheet.id); if (!l) return null;
   const u = unit(l), m = wardMed(l), a = avgRate(l.rate), owner = l.ownerId ? find(C, l.ownerId) : null;
-  const facts = [["Diện tích", l.area ? l.area + " m²" : ""], ["Kích thước", l.w ? `${l.w} × ${l.l || "?"} m` : ""], ["Số tầng", l.floors], ["Hướng", l.dir], ["Đường vào", l.alley], ["Pháp lý", l.legal], ["Giá chào", num(l.ask) ? ty(num(l.ask)) : ""], ["Giá chốt", num(l.deal) ? ty(num(l.deal)) : ""], ["Đơn giá", u ? u.toFixed(1) + " tr/m²" : ""], ["Trung bình khu vực", m ? m.toFixed(1) + " tr/m²" : ""], ["Tiện ích", l.amen], ["Nguồn", l.src]].filter(f => f[1]);
+  const facts = [["Diện tích", l.area ? l.area + " m²" : ""], ["Kích thước", l.w ? `${l.w} × ${l.l || "?"} m` : ""], ["Số tầng", l.floors], ["Hướng", l.dir], ["Đường vào", l.alley], ["Pháp lý", l.legal], ["Giá chào", num(l.ask) ? ty(num(l.ask)) : ""], ["Giá chốt", num(l.deal) ? ty(num(l.deal)) : ""], ["Đơn giá", u ? u.toFixed(1) + " tr/m²" : ""], ["Trung bình khu vực", m ? m.toFixed(1) + " tr/m²" : ""], ["Tiện ích", l.amen], ["Nguồn", l.src],
+    ["Tờ / thửa", l.soTo || l.soThua ? `Tờ ${l.soTo || "?"}, thửa ${l.soThua || "?"}` : ""], ["DT trên sổ", l.dtSo ? l.dtSo + " m²" : ""], ["Đất ở (thổ cư)", l.dtOdt ? l.dtOdt + " m²" : ""], ["DT sàn XD", l.dtSan ? l.dtSan + " m²" : ""],
+    ["Mục đích SD", l.mucDich], ["Thời hạn", l.thoiHan], ["Nguồn gốc", l.nguonGoc], ["Địa chỉ trên sổ", l.soAddr], ["Số seri sổ", l.soSeri], ["Quy hoạch", l.quyHoach]].filter(f => f[1]);
   const fit = customers().filter(c => matches(c).some(x => x.id === l.id));
   return `<span class="tag st${Math.max(0, STATUS.indexOf(l.status))}">${esc(l.status)}</span><h2 style="margin-top:6px">${esc(l.addr || l.street || "Căn chưa có địa chỉ")}</h2><div class="meta">${esc(l.ward)} · ${esc(l.type)}</div>
 ${photosView(l.photos)}
-<div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button></div>
+<div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button></div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 <h3>Đầu chủ</h3><div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l)}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
@@ -494,6 +496,13 @@ ${f("addr", "Địa chỉ / mô tả vị trí", 'placeholder="Số nhà, hẻm,
 <div class="g3">${sel("type", "Loại", TYPES)}${f("area", "Diện tích m²", 'inputmode="decimal"')}${f("floors", "Số tầng", 'inputmode="decimal"')}${f("w", "Ngang (m)", 'inputmode="decimal"')}${f("l", "Dài (m)", 'inputmode="decimal"')}${sel("dir", "Hướng", DIRS)}</div>
 <div class="g2">${sel("alley", "Hẻm / mặt tiền", ALLEYS)}${sel("legal", "Pháp lý", LEGAL)}${f("ask", "Giá chào (tỷ)", 'inputmode="decimal"')}${f("deal", "Giá chốt (tỷ)", 'inputmode="decimal"')}${sel("status", "Trạng thái", STATUS)}${sel("src", "Nguồn", SRC)}</div>
 ${f("amen", "Tiện ích chính xung quanh", 'placeholder="Gần chợ, trường, Vinhomes Grand Park…"')}
+<h3>Thông tin sổ (thửa đất)</h3>
+<details class="paste"><summary>Dán chữ từ ảnh sổ (tự điền tờ, thửa, diện tích…)</summary><p class="note">Chụp trang sổ có phần "Thửa đất". iPhone: mở ảnh, bấm giữ vào chữ, <b>Chọn tất cả → Sao chép</b>. Android: mở ảnh bằng <b>Google Ống kính → Văn bản → Sao chép</b>. Rồi dán vào ô dưới. App không lưu tên, CCCD của chủ sổ.</p><textarea id="soBox" placeholder="Dán chữ trên sổ vào đây"></textarea><div class="row"><button type="button" class="btn sm" data-act="parseSo">Tự điền thông tin sổ</button><button type="button" class="btn sm ghost" data-act="soClip">Dán từ bộ nhớ</button></div><div class="note" id="soMsg"></div></details>
+<div class="g3">${f("soTo", "Tờ bản đồ số", 'inputmode="numeric"')}${f("soThua", "Thửa đất số", 'inputmode="numeric"')}${f("dtSo", "DT trên sổ m²", 'inputmode="decimal"')}${f("dtOdt", "Đất ở (thổ cư) m²", 'inputmode="decimal"')}${f("dtSan", "DT sàn XD m²", 'inputmode="decimal"')}${f("soSeri", "Số seri sổ")}</div>
+${f("soAddr", "Địa chỉ thửa đất (ghi trên sổ)")}
+${f("mucDich", "Mục đích sử dụng", 'placeholder="Đất ở tại đô thị 60 m²; Đất trồng cây lâu năm 25 m²"')}
+<div class="g2">${f("thoiHan", "Thời hạn sử dụng")}${f("nguonGoc", "Nguồn gốc sử dụng")}</div>
+${f("quyHoach", "Kết quả tra quy hoạch", 'placeholder="VD: Đất ở hiện hữu, lộ giới 12m, lùi 2m…"')}
 <h3>Đầu chủ</h3><div class="g2">${f("owner", "Tên")}${f("phone", "SĐT (dùng cho Zalo)", 'inputmode="tel"')}${sel("ownerType", "Là", OWNER)}${f("fb", "Link Facebook")}</div>
 ${f("link", "Link tin gốc")}
 <h3>Đánh giá sau khảo sát</h3><label>Ngày khảo sát</label><input type="date" data-f="surveyDate" value="${esc(d.surveyDate)}">
@@ -554,6 +563,49 @@ function parsePost(raw) {
   d.ownerType = /chinh chu|cc ban|chu nha/.test(n) ? "Chính chủ" : "Chưa rõ";
   d.notes = t.trim().slice(0, 3000);
   return d;
+}
+/* Đọc chữ chép từ ảnh giấy chứng nhận (sổ hồng/sổ đỏ). Không lấy tên, CCCD, địa chỉ thường trú của chủ. */
+function parseSo(raw) {
+  const t = raw.replace(/\r/g, "").replace(/[ \t]+/g, " "), o = {};
+  const nb = v => v && v.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".");
+  const m = (re, i = 1) => { const x = t.match(re); return x ? x[i].trim() : ""; };
+  const at = Math.max(0, t.search(/th[ửu]a\s*đ[ấa]t\s*s[ốo]/i));
+  const land = t.slice(at);
+  o.soThua = m(/th[ửu]a\s*đ[ấa]t\s*s[ốo]\s*[:.]?\s*(\d+)/i);
+  o.soTo = m(/t[ờo]\s*b[ảa]n\s*đ[ồo]\s*(?:s[ốo])?\s*[:.]?\s*(\d+)/i);
+  const ad = land.match(/đ[ịi]a\s*ch[ỉi]\s*(?:th[ửu]a\s*đ[ấa]t)?\s*[:.]\s*([^\n]+(?:\n(?![a-zđ]\)|[A-ZĐ][^\n]{0,25}:)[^\n]+)?)/i);
+  if (ad) o.soAddr = ad[1].replace(/\s*\n\s*/g, " ").replace(/[;.]\s*$/, "").trim();
+  o.dtSo = nb(m(/di[ệe]n\s*t[íi]ch\s*(?:th[ửu]a\s*đ[ấa]t)?\s*[:.]?\s*([\d.,]+)\s*m/i));
+  const md = land.match(/(?:m[ụu]c\s*đ[íi]ch\s*s[ửu]\s*d[ụu]ng|lo[ạa]i\s*đ[ấa]t)\s*[:.]?\s*([\s\S]*?)(?=\n\s*(?:[a-zđ]\)|th[ờo]i\s*h[ạa]n|ngu[ồo]n\s*g[ốo]c|h[ìi]nh\s*th[ứu]c)|$)/i);
+  if (md) o.mucDich = md[1].replace(/\s*\n\s*/g, " ").trim().slice(0, 200);
+  const od = t.match(/đ[ấa]t\s*[ởo]\s*(?:t[ạa]i\s*đ[ôo]\s*th[ịi]|t[ạa]i\s*n[ôo]ng\s*th[ôo]n|\(?ODT\)?|\(?ONT\)?)?[^\d\n]{0,15}?([\d.,]+)\s*m/i);
+  if (od) o.dtOdt = nb(od[1]);
+  o.thoiHan = m(/th[ờo]i\s*h[ạa]n\s*(?:s[ửu]\s*d[ụu]ng)?\s*[:.]?\s*([^\n]+)/i).slice(0, 120);
+  o.nguonGoc = m(/ngu[ồo]n\s*g[ốo]c\s*(?:s[ửu]\s*d[ụu]ng)?\s*[:.]?\s*([^\n]+)/i).slice(0, 160);
+  o.dtSan = nb(m(/di[ệe]n\s*t[íi]ch\s*s[àa]n\s*[:.]?\s*([\d.,]+)\s*m/i));
+  const fl = m(/s[ốo]\s*t[ầa]ng\s*[:.]?\s*(\d+)/i);
+  o.soSeri = m(/\b([A-Z]{2}\s?\d{6,8})\b/);
+  for (const k of Object.keys(o)) if (!o[k]) delete o[k];
+  if (fl) o._floors = fl;
+  return o;
+}
+function applySo(text) {
+  const o = parseSo(text), d = draft, got = [];
+  const names = { soTo: "tờ", soThua: "thửa", dtSo: "diện tích", dtOdt: "đất ở", soAddr: "địa chỉ", mucDich: "mục đích", thoiHan: "thời hạn", nguonGoc: "nguồn gốc", dtSan: "DT sàn", soSeri: "seri" };
+  for (const [k, v] of Object.entries(o)) if (names[k]) { d[k] = v; got.push(names[k]); }
+  if (o.dtSo && !num(d.area)) d.area = o.dtSo;
+  if (o._floors && !num(d.floors)) d.floors = o._floors;
+  if (o.soAddr) { const w = WARDS.slice(0, 5).find(w => norm(o.soAddr).includes(norm(w.replace(" (cũ)", "")))); if (w) d.ward = w; if (!d.addr) d.addr = o.soAddr; }
+  if (/s[ổo]\s*h[ồo]ng|quy[ềe]n\s*s[ởo]\s*h[ữu]u\s*nh[àa]/i.test(text) && d.legal === "Khác") d.legal = "Sổ hồng riêng";
+  renderSheet();
+  const msg = $("#soMsg"); if (msg) msg.textContent = got.length ? "Đã điền: " + got.join(", ") + ". Anh kiểm tra lại cho đúng." : "Chưa đọc được. Anh chép phần có chữ “Thửa đất số”, “Tờ bản đồ số”.";
+  const det = document.querySelector("details.paste #soBox"); if (det) det.closest("details").open = true;
+}
+const QH_URL = "https://thongtinquyhoach.hochiminhcity.gov.vn/";
+async function openQuyHoach(l) {
+  const txt = [l.soTo ? `Tờ ${l.soTo}` : "", l.soThua ? `thửa ${l.soThua}` : "", `phường ${String(l.ward || "").replace(" (cũ)", "")}`, "Quận 9 cũ (TP Thủ Đức)", l.lat != null ? `Tọa độ ${(+l.lat).toFixed(6)}, ${(+l.lng).toFixed(6)}` : ""].filter(Boolean).join(", ");
+  try { await navigator.clipboard.writeText(txt); toast("Đã chép: " + txt + ". Dán vào ô tra cứu.", 6000); } catch (_) { toast(txt, 8000); }
+  window.open(QH_URL, "_blank", "noopener");
 }
 function openParsed(text) {
   const d = parsePost(text);
@@ -626,6 +678,9 @@ document.addEventListener("click", async e => {
     case "openC": openSheet({ kind: "C", id, live: true }); break;
     case "openP": openSheet({ kind: "P", id, live: true }); break;
     case "newL": draft = blankL(); openSheet({ kind: "editL" }); break;
+    case "parseSo": { const v = ($("#soBox") || {}).value || ""; if (!v.trim()) { toast("Anh dán chữ trên sổ vào ô trước"); break; } applySo(v); break; }
+    case "soClip": try { const v = await navigator.clipboard.readText(); if (v) applySo(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
+    case "quyHoach": { const l = find(L, sheet && sheet.id); if (l) openQuyHoach(l); break; }
     case "parsePaste": { const v = $("#pasteBox").value.trim(); if (!v) { toast("Anh dán nội dung tin vào ô trước"); break; } openParsed(v); $("#pasteBox").value = ""; break; }
     case "pasteClip": try { const v = await navigator.clipboard.readText(); if (v) openParsed(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "newC": draft = blankC("Khách hàng"); openSheet({ kind: "editC" }); break;
@@ -710,9 +765,9 @@ async function exportJson() {
 }
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 function exportCsv() {
-  const H = ["Địa chỉ", "Đường", "Phường", "Loại", "Diện tích", "Ngang", "Dài", "Tầng", "Hướng", "Hẻm", "Pháp lý", "Giá chào (tỷ)", "Giá chốt (tỷ)", "Đơn giá (tr/m2)", "Trạng thái", "Nguồn", "Đầu chủ", "SĐT", "Zalo", "Facebook", "Tiện ích", "Điểm khảo sát", "Ngày khảo sát", "Vĩ độ", "Kinh độ", "Link", "Ghi chú"];
+  const H = ["Địa chỉ", "Đường", "Phường", "Loại", "Diện tích", "Ngang", "Dài", "Tầng", "Hướng", "Hẻm", "Pháp lý", "Giá chào (tỷ)", "Giá chốt (tỷ)", "Đơn giá (tr/m2)", "Trạng thái", "Nguồn", "Đầu chủ", "SĐT", "Zalo", "Facebook", "Tiện ích", "Điểm khảo sát", "Ngày khảo sát", "Vĩ độ", "Kinh độ", "Link", "Ghi chú", "Tờ", "Thửa", "DT sổ", "Đất ở", "Mục đích SD", "Địa chỉ trên sổ", "Quy hoạch"];
   const c = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const rows = L.map(i => [i.addr, i.street, i.ward, i.type, i.area, i.w, i.l, i.floors, i.dir, i.alley, i.legal, i.ask, i.deal, unit(i) ? unit(i).toFixed(1) : "", i.status, i.src, i.owner, i.phone, phoneN(i.phone).length > 8 ? "https://zalo.me/" + phoneN(i.phone) : "", i.fb, i.amen, avgRate(i.rate) ? avgRate(i.rate).toFixed(1) : "", i.surveyDate, i.lat, i.lng, i.link, i.notes].map(c).join(","));
+  const rows = L.map(i => [i.addr, i.street, i.ward, i.type, i.area, i.w, i.l, i.floors, i.dir, i.alley, i.legal, i.ask, i.deal, unit(i) ? unit(i).toFixed(1) : "", i.status, i.src, i.owner, i.phone, phoneN(i.phone).length > 8 ? "https://zalo.me/" + phoneN(i.phone) : "", i.fb, i.amen, avgRate(i.rate) ? avgRate(i.rate).toFixed(1) : "", i.surveyDate, i.lat, i.lng, i.link, i.notes, i.soTo, i.soThua, i.dtSo, i.dtOdt, i.mucDich, i.soAddr, i.quyHoach].map(c).join(","));
   download(`so-hang-${today()}.csv`, "\ufeff" + [H.join(","), ...rows].join("\n"), "text/csv");
 }
 function exportKml() {
