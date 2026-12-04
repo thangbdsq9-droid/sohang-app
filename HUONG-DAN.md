@@ -1,0 +1,62 @@
+# Sổ Hàng Quận 9 — Hướng dẫn cài đặt
+
+App chạy trên trình duyệt điện thoại, cài ra màn hình chính như app thật.
+- Bản đồ: Google Maps thật (có ảnh vệ tinh).
+- Dữ liệu: lưu trên Firebase của Google, đồng bộ điện thoại và máy tính, mất sóng vẫn ghi được.
+
+Anh cần làm 3 việc, mỗi việc khoảng 10 phút.
+
+## 1. Tạo Firebase (nơi lưu dữ liệu và ảnh)
+
+1. Vào https://console.firebase.google.com, đăng nhập Gmail của anh, bấm **Create a project**.
+2. Đặt tên `sohang-q9`. Phần Google Analytics chọn tắt.
+3. Ở menu trái chọn **Build → Authentication → Get started**, rồi **Sign-in method → Google → Enable → Save**.
+4. Chọn **Build → Firestore Database → Create database**:
+   - Vị trí chọn `asia-southeast1` (Singapore).
+   - Chọn **Start in production mode**.
+   - Vào tab **Rules**, xoá hết, dán nội dung file `firestore.rules`, rồi bấm **Publish**.
+5. Chọn **Build → Storage → Get started**. Firebase sẽ yêu cầu nâng lên gói **Blaze**: anh gắn thẻ là xong.
+   - Một người dùng thì nằm trong mức miễn phí (5 GB ảnh). Anh nên đặt cảnh báo ngân sách khoảng 50.000đ cho yên tâm.
+   - Vào tab **Rules**, dán nội dung file `storage.rules`, rồi bấm **Publish**.
+6. Bấm ⚙️ **Project settings**, kéo xuống **Your apps**, bấm biểu tượng **</>** (Web), đặt tên `sohang`, bấm **Register app**.
+   - Màn hình hiện một đoạn `const firebaseConfig = {...}`. Anh **copy đoạn đó gửi em**.
+   - Đoạn này là mã công khai, không phải mật khẩu.
+
+## 2. Tạo khóa Google Maps
+
+1. Vào https://console.cloud.google.com, chọn đúng dự án `sohang-q9` ở góc trên.
+2. Vào **APIs & Services → Library**, tìm **Maps JavaScript API** và bấm **Enable**.
+3. Vào **APIs & Services → Credentials → Create credentials → API key**.
+4. Bấm vào khóa vừa tạo:
+   - Mục **Application restrictions** chọn **Websites**, thêm địa chỉ app em gửi (dạng `https://<tên>.github.io/*`).
+   - Mục **API restrictions** chọn **Maps JavaScript API**.
+   - Bấm **Save**. Có giới hạn này thì người khác lấy được khóa cũng không dùng được.
+5. Copy khóa (bắt đầu bằng `AIza...`) gửi em.
+
+## 3. Nơi đặt app (GitHub Pages, miễn phí)
+
+1. Tạo tài khoản ở https://github.com nếu anh chưa có.
+2. Trong Claude, vào **Settings → Connectors → GitHub** và kết nối, để em đưa code lên.
+3. Em sẽ đưa code lên và bật Pages, rồi gửi anh link dạng `https://<tên>.github.io/sohang-app/`.
+4. Quay lại Firebase, vào **Authentication → Settings → Authorized domains → Add domain**, thêm `<tên>.github.io`.
+
+## Cài lên điện thoại
+
+- **iPhone:** mở link bằng Safari, bấm nút Chia sẻ, chọn **Thêm vào MH chính**.
+- **Android:** mở bằng Chrome, bấm ⋮ rồi chọn **Cài đặt ứng dụng**.
+
+Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công cụ → Dữ liệu → Nhập dữ liệu** và chọn file `so-hang-du-lieu-nhap.json` (87 căn Chợ Tốt).
+
+## Cách dùng khi đi khảo sát
+
+| Việc | Cách làm |
+|---|---|
+| Ghim vị trí mới | Ở Bản đồ, bấm nút **+**, kéo bản đồ cho ghim đúng chỗ (hoặc bấm **Dùng GPS**), rồi bấm **Ghim tại đây**. Sau đó chọn ghim **căn nhà** hay **điểm khảo sát**. |
+| Chụp và sửa ảnh | Mở căn, bấm **Sửa**, rồi **＋ Thêm ảnh** (chụp trực tiếp hoặc chọn từ máy). Ảnh được thu nhỏ tự động cho đỡ tốn 4G. Bấm ✕ để xoá, bấm vào ảnh để đặt làm ảnh bìa. |
+| Đánh giá | Chấm 1–5 sao theo 6 tiêu chí (vị trí, hẻm, pháp lý, hiện trạng, tiện ích, tiềm năng). Điểm trung bình hiện ngay trên ghim bản đồ. |
+| Nhật ký | Ghi lại mỗi lần đi xem, gọi điện hay thương lượng. Có thể gắn khách đi cùng. |
+| Đầu chủ, chuyên gia | Lưu căn có số điện thoại thì app tự thêm người đó vào Danh bạ. Mỗi người có nút Gọi, Zalo, Facebook và danh sách căn của họ. |
+| Khách hàng | Nhập nhu cầu của khách (phường, loại, ngân sách, diện tích). App tự lọc căn phù hợp, xếp theo điểm khảo sát và mức rẻ so với khu vực. Bấm **Gửi Zalo** để gửi thông tin căn cho khách, bấm **Đã dẫn xem** để ghi lại lần dẫn. |
+| Theo dõi khách | Mỗi khách có giai đoạn (Mới → Tư vấn → Dẫn xem → Thương lượng → Cọc → Chốt) và ngày hẹn liên hệ lại. Đến ngày hẹn, app nhắc ở đầu trang. |
+| Định giá | Vào **Công cụ → Định giá**. App so sánh đơn giá/m² các căn cùng đường hoặc cùng phường và cùng loại hẻm, rồi đưa ra khoảng giá. |
+| Xuất dữ liệu | Xuất Excel (CSV), xuất Google My Maps (KML), hoặc sao lưu (JSON). |
