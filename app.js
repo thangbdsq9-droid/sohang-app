@@ -387,7 +387,7 @@ function viewStat() {
 <p class="note">Tính từ giá chốt (nếu có) hoặc giá chào của các căn trong kho. Giá chào thường cao hơn giá giao dịch thật.</p>`;
 }
 function viewData() {
-  return `<h3>Nhập dữ liệu</h3><p class="note">Chọn file .json (ví dụ file dữ liệu cũ em gửi). Căn trùng mã sẽ được cập nhật, không nhân đôi.</p>
+  return `<h3>Nhập dữ liệu</h3><p class="note">Chọn file .json (ví dụ file dữ liệu cũ em gửi). Căn đã có trong app sẽ được bỏ qua, giữ nguyên đánh giá, ảnh, nhật ký của anh.</p>
 <input type="file" id="importFile" accept=".json,application/json"><div class="note" id="importMsg">${esc(importMsg)}</div>
 <h3>Xuất dữ liệu</h3><div class="row"><button class="btn ghost" data-act="exportCsv">Xuất Excel (CSV)</button><button class="btn ghost" data-act="exportKml">Xuất Google My Maps (KML)</button><button class="btn ghost" data-act="exportJson">Sao lưu (JSON)</button></div>
 <h3>Tài khoản</h3><p class="note">${esc(user && user.email)}${store.kind === "local" ? " · chưa đồng bộ, chỉ lưu trên máy này" : " · dữ liệu đồng bộ trên mọi máy anh đăng nhập"}</p>
