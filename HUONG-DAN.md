@@ -1,7 +1,7 @@
 # Sổ Hàng Quận 9 — Hướng dẫn cài đặt
 
 App chạy trên trình duyệt điện thoại, cài ra màn hình chính như app thật.
-- Bản đồ: Google Maps thật (có ảnh vệ tinh).
+- Bản đồ: miễn phí có ảnh vệ tinh, hoặc Google Maps nếu có khóa.
 - Dữ liệu: lưu trên Firebase của Google, đồng bộ điện thoại và máy tính, mất sóng vẫn ghi được.
 
 Anh cần làm 3 việc, mỗi việc khoảng 10 phút.
@@ -22,7 +22,10 @@ Anh cần làm 3 việc, mỗi việc khoảng 10 phút.
    - Màn hình hiện một đoạn `const firebaseConfig = {...}`. Anh **copy đoạn đó gửi em**.
    - Đoạn này là mã công khai, không phải mật khẩu.
 
-## 2. Tạo khóa Google Maps
+## 2. Tạo khóa Google Maps (không bắt buộc)
+
+Chưa có khóa thì app tự dùng bản đồ miễn phí (OpenStreetMap, ảnh vệ tinh Esri), không cần thẻ. Bấm nút lớp ở góc dưới trái bản đồ để chuyển giữa **Bản đồ** và **Vệ tinh**. Chỉ làm bước này nếu anh muốn dùng bản đồ Google; Google sẽ yêu cầu gắn thẻ thanh toán.
+
 
 1. Vào https://console.cloud.google.com, chọn đúng dự án `sohang-q9` ở góc trên.
 2. Vào **APIs & Services → Library**, tìm **Maps JavaScript API** và bấm **Enable**.

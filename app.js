@@ -106,7 +106,7 @@ function renderNav() {
 function go(v) {
   view = v; renderNav();
   for (const k of ["map", "list", "cust", "ppl", "tools"]) $("#view-" + k).hidden = k !== v;
-  if (v === "map") { if (map) google.maps.event.trigger(map, "resize"); } else renderView();
+  if (v === "map") { if (map) leaf ? setTimeout(() => map.invalidateSize(), 50) : google.maps.event.trigger(map, "resize"); } else renderView();
 }
 function renderView() {
   const el = $("#view-" + view); const st = el.scrollTop;
@@ -115,9 +115,32 @@ function renderView() {
 }
 
 /* ---------- Bản đồ ---------- */
-let map, clusterer, meMarker, markers = [], pickCb = null;
+let map, clusterer, meMarker, markers = [], pickCb = null, leaf = false, L_;
+const loadJs = src => new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+const loadCss = href => { const e = document.createElement("link"); e.rel = "stylesheet"; e.href = href; document.head.appendChild(e); };
+/* Bản đồ miễn phí (không cần khóa Google): Leaflet + ảnh vệ tinh Esri + bản đồ OpenStreetMap */
+async function initLeaflet() {
+  const lf = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/", mc = "https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/";
+  loadCss(lf + "leaflet.css"); loadCss(mc + "MarkerCluster.css"); loadCss(mc + "MarkerCluster.Default.css");
+  try { await loadJs(lf + "leaflet.js"); await loadJs(mc + "leaflet.markercluster.js"); }
+  catch (_) { $("#map").innerHTML = `<div class="map-placeholder">Không tải được bản đồ. Kiểm tra mạng.</div>`; return; }
+  leaf = true; L_ = window.L;
+  map = L_.map($("#map"), { zoomControl: false, attributionControl: true, maxZoom: 20 }).setView([CENTER.lat, CENTER.lng], 14);
+  const street = L_.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+  const sat = L_.layerGroup([
+    L_.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Ảnh vệ tinh © Esri" }),
+    L_.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19 }),
+    L_.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19 })]);
+  let base = "street"; try { base = localStorage.sohang_base || "street"; } catch (_) {}
+  (base === "sat" ? sat : street).addTo(map);
+  L_.control.layers({ "Bản đồ": street, "Vệ tinh": sat }, null, { position: "bottomleft" }).addTo(map);
+  map.on("baselayerchange", e => { try { localStorage.sohang_base = e.layer === sat ? "sat" : "street"; } catch (_) {} });
+  clusterer = L_.markerClusterGroup({ maxClusterRadius: 45, showCoverageOnHover: false }); map.addLayer(clusterer);
+  map.on("click", () => { $("#peek").hidden = true; });
+  drawMarkers(true);
+}
 function initMap() {
-  if (!cfg.googleMapsApiKey) { $("#map").innerHTML = `<div class="map-placeholder"><div><b>Chưa có khóa Google Maps</b><br>Điền khóa vào file config.js để hiện bản đồ. Các mục Kho hàng, Khách hàng, Danh bạ vẫn dùng bình thường.</div></div>`; return; }
+  if (!cfg.googleMapsApiKey) { initLeaflet(); return; }
   window.gm_authFailure = () => { $("#map").innerHTML = `<div class="map-placeholder"><div><b>Khóa Google Maps bị từ chối</b><br>Kiểm tra lại khóa, việc bật Maps JavaScript API và giới hạn địa chỉ web của khóa.</div></div>`; };
   window.__mapsReady = () => {
     map = new google.maps.Map($("#map"), {
@@ -140,7 +163,8 @@ function pinIcon(color, square, label) {
   if (!iconCache[k]) {
     const shape = square ? `<rect x="3" y="3" width="22" height="22" rx="5" fill="${color}" stroke="#fff" stroke-width="3"/>` : `<circle cx="14" cy="14" r="11" fill="${color}" stroke="#fff" stroke-width="3"/>`;
     const txt = label ? `<text x="14" y="18.5" font-family="Arial" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">${label}</text>` : "";
-    iconCache[k] = { url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28">${shape}${txt}</svg>`), scaledSize: new google.maps.Size(28, 28), anchor: new google.maps.Point(14, 14) };
+    const url = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28">${shape}${txt}</svg>`);
+    iconCache[k] = leaf ? L_.icon({ iconUrl: url, iconSize: [28, 28], iconAnchor: [14, 14] }) : { url, scaledSize: new google.maps.Size(28, 28), anchor: new google.maps.Point(14, 14) };
   }
   return iconCache[k];
 }
@@ -154,6 +178,7 @@ function mapItems() {
 let fitted = false;
 function drawMarkers(fit) {
   if (!map) return;
+  if (leaf) return drawLeaf(fit);
   markers.forEach(m => m.setMap(null)); if (clusterer) clusterer.clearMarkers(); markers = [];
   const { ls, ss } = mapItems();
   for (const l of ls) {
@@ -173,6 +198,26 @@ function drawMarkers(fit) {
     fitted = true;
   }
 }
+function drawLeaf(fit) {
+  clusterer.clearLayers(); markers = [];
+  const { ls, ss } = mapItems();
+  for (const l of ls) {
+    const si = Math.max(0, STATUS.indexOf(l.status)), a = avgRate(l.rate);
+    const m = L_.marker([+l.lat, +l.lng], { icon: pinIcon(STC[si], false, a ? a.toFixed(0) + "★" : l.type === "Đất nền" ? "Đ" : ""), title: l.addr || "" });
+    m.on("click", () => peek("l", l.id)); markers.push(m);
+  }
+  for (const s of ss) {
+    const a = avgRate(s.rate);
+    const m = L_.marker([+s.lat, +s.lng], { icon: pinIcon("#1d1719", true, a ? a.toFixed(0) + "★" : ""), title: s.name || "", zIndexOffset: 500 });
+    m.on("click", () => peek("s", s.id)); markers.push(m);
+  }
+  clusterer.addLayers(markers);
+  if ((fit || !fitted || $("#mapSearch").value) && markers.length) {
+    if (markers.length === 1) map.setView(markers[0].getLatLng(), 17); else map.fitBounds(L_.latLngBounds(markers.map(m => m.getLatLng())), { padding: [60, 60] });
+    fitted = true;
+  }
+}
+function mapPan(pos, z) { if (leaf) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), z || 0)); else { map.panTo(pos); if (z && map.getZoom() < z) map.setZoom(z); } }
 function renderLayers() {
   const chips = [["Nhà phố", "Nhà phố"], ["Đất nền", "Đất nền"], ["Căn hộ", "Căn hộ"], ["spot", "Điểm khảo sát"], ["closed", "Đã bán / ngưng"]];
   $("#mapLayers").innerHTML = chips.map(([k, t]) => `<button class="chip ${layers[k] ? "on" : ""}" data-act="layer" data-v="${k}">${t}</button>`).join("");
@@ -188,7 +233,10 @@ function locate(cb) {
   navigator.geolocation.getCurrentPosition(p => {
     const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
     $("#toast").hidden = true;
-    if (map) {
+    if (map && leaf) {
+      if (!meMarker) meMarker = L_.circleMarker([pos.lat, pos.lng], { radius: 8, color: "#fff", weight: 3, fillColor: "#1d6fe0", fillOpacity: 1 }).addTo(map);
+      meMarker.setLatLng([pos.lat, pos.lng]); mapPan(pos, 18);
+    } else if (map) {
       if (!meMarker) meMarker = new google.maps.Marker({ map, zIndex: 999, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#1d6fe0", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } });
       meMarker.setPosition(pos); map.panTo(pos); if (map.getZoom() < 17) map.setZoom(18);
     }
@@ -595,7 +643,7 @@ document.addEventListener("click", async e => {
     case "pickOnMap": { const keep = { sheet, draft }; startPick(pos => { sheet = keep.sheet; draft = keep.draft; draft.lat = pos.lat; draft.lng = pos.lng; draft.approx = false; $("#sheet").hidden = false; renderSheet(); }); break; }
     case "chooseL": { const d = blankL(); d.lat = draft.lat; d.lng = draft.lng; draft = d; sheet = { kind: "editL" }; renderSheet(); break; }
     case "chooseS": { const d = blankS(); d.lat = draft.lat; d.lng = draft.lng; draft = d; sheet = { kind: "editS" }; renderSheet(); break; }
-    case "showOnMap": { const o = find(L, id) || find(S, id); closeSheet(); go("map"); if (map && o && o.lat != null) { map.panTo({ lat: +o.lat, lng: +o.lng }); map.setZoom(18); peek(find(L, id) ? "l" : "s", id); } else toast("Căn này chưa có vị trí trên bản đồ"); break; }
+    case "showOnMap": { const o = find(L, id) || find(S, id); closeSheet(); go("map"); if (map && o && o.lat != null) { leaf ? map.setView([+o.lat, +o.lng], 18) : (map.panTo({ lat: +o.lat, lng: +o.lng }), map.setZoom(18)); peek(find(L, id) ? "l" : "s", id); } else toast("Căn này chưa có vị trí trên bản đồ"); break; }
     case "shareL": share(shareText(find(L, sheet.id))); break;
     case "sendTo": { const c = find(C, sheet.id), l = find(L, id); await share(`Chào ${c.name || "anh/chị"}, em gửi căn phù hợp nhu cầu:\n` + shareText(l)); patch("contacts", c, { sent: [...new Set([...(c.sent || []), id])] }); renderSheet(); break; }
     case "viewed": { const c = find(C, sheet.id), l = find(L, id); const g = { id: uid(), date: today(), kind: "Dẫn khách xem" }; patch("contacts", c, { logs: [...(c.logs || []), { ...g, note: `Xem ${l.addr || l.street}` }], stage: STAGES.indexOf(c.stage || "Mới") < 2 ? "Đã dẫn xem" : c.stage }); patch("listings", l, { logs: [...(l.logs || []), { ...g, with: c.name, note: "" }] }); toast("Đã ghi nhật ký dẫn khách"); renderSheet(); break; }
@@ -633,9 +681,9 @@ $("#sheet").addEventListener("click", e => { if (e.target.id === "sheet") $("#sh
 function confirmLeave() { const b = $("#sheetClose"); if (b.dataset.sure) { delete b.dataset.sure; return true; } b.dataset.sure = "1"; toast("Chưa lưu. Bấm ✕ lần nữa để bỏ thay đổi."); setTimeout(() => delete b.dataset.sure, 4000); return false; }
 $("#addBtn").onclick = () => startPick(pos => { draft = { lat: pos.lat, lng: pos.lng }; openSheet({ kind: "chooser" }); });
 $("#gpsBtn").onclick = () => locate();
-$("#pickGps").onclick = () => locate(pos => map && map.setCenter(pos));
+$("#pickGps").onclick = () => locate(pos => map && (leaf ? map.setView([pos.lat, pos.lng], 19) : map.setCenter(pos)));
 $("#pickCancel").onclick = () => { const cb = pickCb; endPick(); if (cb && sheet) $("#sheet").hidden = false; };
-$("#pickOk").onclick = () => { const c = map.getCenter(), cb = pickCb; endPick(); cb && cb({ lat: +c.lat().toFixed(7), lng: +c.lng().toFixed(7) }); };
+$("#pickOk").onclick = () => { const c = map.getCenter(), la = leaf ? c.lat : c.lat(), ln = leaf ? c.lng : c.lng(), cb = pickCb; endPick(); cb && cb({ lat: +la.toFixed(7), lng: +ln.toFixed(7) }); };
 
 /* ---------- Nhập / xuất ---------- */
 async function importJson(file) {
