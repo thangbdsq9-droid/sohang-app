@@ -3,7 +3,8 @@
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
 
 export async function createStore(cfg) {
-  return cfg && cfg.firebase && cfg.firebase.apiKey ? firebaseStore(cfg) : localStore();
+  if (cfg && cfg.firebase && cfg.firebase.apiKey) return firebaseStore(cfg);
+  await idbLoad(); return localStore();
 }
 
 async function firebaseStore(cfg) {
@@ -66,10 +67,29 @@ function localStore() {
     subscribe(n, cb) { (subs[n] = subs[n] || []).push(cb); setTimeout(() => emit(n), 0); return () => {}; },
     save(n, id, data) { const o = read(n); id = id || Math.random().toString(36).slice(2, 12); o[id] = clean(data); write(n, o); setTimeout(() => emit(n), 0); return id; },
     remove(n, id) { const o = read(n); delete o[id]; write(n, o); setTimeout(() => emit(n), 0); },
-    async upload(blob) { return { url: await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }), path: null }; },
-    async delPhoto() {}
+    async upload(blob) { const k = "idb:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await idbDo("readwrite", os => os.put(blob, k)); IDB_URLS.set(k, URL.createObjectURL(blob)); return { url: "", path: k }; },
+    async delPhoto(path) { if (path && path.startsWith("idb:")) { await idbDo("readwrite", os => os.delete(path)).catch(() => {}); IDB_URLS.delete(path); } }
   };
 }
+
+/* Ảnh ở chế độ máy này: lưu trong IndexedDB (dung lượng lớn), không nhét vào localStorage */
+export const IDB_URLS = new Map();
+let idb = null;
+function idbOpen() {
+  return idb || (idb = new Promise((ok, no) => { const r = indexedDB.open("sohang", 1); r.onupgradeneeded = () => r.result.createObjectStore("photos"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
+}
+async function idbDo(mode, fn) {
+  const db = await idbOpen();
+  return new Promise((ok, no) => { const tx = db.transaction("photos", mode), q = fn(tx.objectStore("photos")); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); });
+}
+async function idbLoad() {
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    const db = await idbOpen();
+    await new Promise(ok => { const c = db.transaction("photos").objectStore("photos").openCursor(); c.onsuccess = () => { const r = c.result; if (!r) return ok(); IDB_URLS.set(r.key, URL.createObjectURL(r.value)); r.continue(); }; c.onerror = () => ok(); });
+  } catch (_) {}
+}
+export async function idbBlob(path) { return idbDo("readonly", os => os.get(path)); }
 
 function clean(o) {
   const out = {};

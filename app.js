@@ -1,4 +1,4 @@
-import { createStore } from "./store.js";
+import { createStore, IDB_URLS, idbBlob } from "./store.js";
 
 /* ---------- Danh mục ---------- */
 const WARDS = ["Phước Long A", "Phước Long B", "Phước Bình", "Phú Hữu (cũ)", "Long Trường", "Khác"];
@@ -36,7 +36,7 @@ const priceOf = l => num(l.deal) ?? num(l.ask);
 const unit = l => { const p = priceOf(l), a = num(l.area); return p && a ? p * 1000 / a : null; };
 const opts = (list, v) => list.map(o => `<option ${o === v ? "selected" : ""} value="${esc(o)}">${esc(o || "—")}</option>`).join("");
 const uid = () => Math.random().toString(36).slice(2, 10);
-const photoUrl = p => typeof p === "string" ? p : (p && p.url) || "";
+const photoUrl = p => typeof p === "string" ? p : !p ? "" : (p.path && IDB_URLS.has(p.path)) ? IDB_URLS.get(p.path) : p.url || "";
 function parseLoc(s) {
   s = String(s || "");
   const m = s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || s.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i) || s.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{2,3}\.\d{3,})/);
@@ -657,7 +657,7 @@ document.addEventListener("click", async e => {
       renderSheet(); break;
     }
     case "pFrom": { const l = find(L, id); if (l) { put("contacts", null, stamp({ ...blankC(ROLES.includes(l.ownerType) ? l.ownerType : "Đầu chủ"), name: l.owner, phone: l.phone, fb: l.fb || "", area: l.ward })); renderView(); toast("Đã thêm vào danh bạ"); } break; }
-    case "exportCsv": exportCsv(); break; case "exportKml": exportKml(); break; case "exportJson": download(`so-hang-sao-luu-${today()}.json`, JSON.stringify({ listings: L, spots: S, contacts: C }, null, 1), "application/json"); break;
+    case "exportCsv": exportCsv(); break; case "exportKml": exportKml(); break; case "exportJson": exportJson(); break;
     case "logout": store.logout(); location.reload(); break;
   }
 });
@@ -690,10 +690,23 @@ async function importJson(file) {
   const m = { set textContent(v) { const el = $("#importMsg"); if (el) el.textContent = v; } };
   try {
     const j = JSON.parse(await file.text()); let n = 0;
-    const put = (colName, arr) => (arr || []).forEach(o => { const { id, ...d } = o; if (d.photos) d.photos = d.photos.map(p => typeof p === "string" ? { url: p, path: null } : p); store.save(colName, id || null, d, onErr); n++; });
-    if (Array.isArray(j)) put("listings", j); else { put("listings", j.listings); put("spots", j.spots); put("contacts", j.contacts); }
+    const fix = async p => { p = typeof p === "string" ? { url: p, path: null } : { url: p.url || "", path: p.path || null };
+      if (p.url.startsWith("data:")) { const b = await (await fetch(p.url)).blob(); return store.upload(b); }
+      if (p.path && p.path.startsWith("idb:")) p.path = null;
+      return p; };
+    const put = async (colName, arr) => { for (const o of arr || []) { const { id, ...d } = o; if (d.photos) d.photos = (await Promise.all(d.photos.map(fix))).filter(p => p.url || p.path); store.save(colName, id || null, d, onErr); n++; } };
+    if (Array.isArray(j)) await put("listings", j); else { await put("listings", j.listings); await put("spots", j.spots); await put("contacts", j.contacts); }
     importMsg = `Đã nhập ${n} mục.`; m.textContent = importMsg;
   } catch (e) { importMsg = "File không đúng định dạng: " + e.message; m.textContent = importMsg; }
+}
+async function exportJson() {
+  toast("Đang đóng gói dữ liệu và ảnh…", 8000);
+  const inl = async arr => Promise.all(arr.map(async o => !o.photos ? o : { ...o, photos: await Promise.all(o.photos.map(async p => {
+    if (!p || !p.path || !p.path.startsWith("idb:")) return p;
+    try { const b = await idbBlob(p.path); return { url: await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }), path: null }; } catch (_) { return p; }
+  })) }));
+  download(`so-hang-sao-luu-${today()}.json`, JSON.stringify({ listings: await inl(L), spots: await inl(S), contacts: C }), "application/json");
+  toast("Đã tạo file sao lưu (có cả ảnh).");
 }
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 function exportCsv() {
