@@ -58,5 +58,6 @@ Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công c�
 | Đầu chủ, chuyên gia | Lưu căn có số điện thoại thì app tự thêm người đó vào Danh bạ. Mỗi người có nút Gọi, Zalo, Facebook và danh sách căn của họ. |
 | Khách hàng | Nhập nhu cầu của khách (phường, loại, ngân sách, diện tích). App tự lọc căn phù hợp, xếp theo điểm khảo sát và mức rẻ so với khu vực. Bấm **Gửi Zalo** để gửi thông tin căn cho khách, bấm **Đã dẫn xem** để ghi lại lần dẫn. |
 | Theo dõi khách | Mỗi khách có giai đoạn (Mới → Tư vấn → Dẫn xem → Thương lượng → Cọc → Chốt) và ngày hẹn liên hệ lại. Đến ngày hẹn, app nhắc ở đầu trang. |
+| Lấy tin Đại Thế Kỷ | **Android:** trong app Đại Thế Kỷ (hoặc Zalo, Facebook), bấm **Chia sẻ** tin và chọn **Sổ Hàng Q9**. App tự điền giá, diện tích, kích thước, số tầng, pháp lý, hẻm, hướng, SĐT, phường, tiện ích. **iPhone hoặc máy tính:** sao chép nội dung tin, vào **Kho hàng → Dán tin…**, rồi bấm **Tự điền thông tin**. Anh kiểm tra lại, ghim vị trí, thêm ảnh rồi bấm Lưu. |
 | Định giá | Vào **Công cụ → Định giá**. App so sánh đơn giá/m² các căn cùng đường hoặc cùng phường và cùng loại hẻm, rồi đưa ra khoảng giá. |
 | Xuất dữ liệu | Xuất Excel (CSV), xuất Google My Maps (KML), hoặc sao lưu (JSON). |

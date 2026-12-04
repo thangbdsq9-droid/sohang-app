@@ -80,6 +80,9 @@ function start() {
   store.subscribe("contacts", d => { C = d.sort((a, b) => String(a.name).localeCompare(String(b.name), "vi")); refresh(); }, onErr);
   renderNav(); initMap(); renderLayers();
   if (store.kind === "local") toast("Chế độ thử: dữ liệu chỉ lưu trên máy này", 4000);
+  // Nhận tin được "Chia sẻ" từ app khác (Đại Thế Kỷ, Zalo, Facebook) trên Android.
+  const q = new URLSearchParams(location.search);
+  if (q.has("share")) { const txt = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n"); history.replaceState(null, "", location.pathname); setTimeout(() => openParsed(txt), 600); }
 }
 function refresh() {
   drawMarkers();
@@ -270,6 +273,7 @@ const chipRow = (list, cur, act) => `<div class="chips">${list.map(w => `<button
 function viewList() {
   const R = listFiltered();
   return `<div class="top" style="align-items:center"><h2>Kho hàng (${R.length})</h2><button class="btn sm" data-act="newL">+ Thêm căn</button></div>
+<details class="paste"><summary>Dán tin từ Đại Thế Kỷ / Zalo / Facebook</summary><textarea id="pasteBox" placeholder="Bấm giữ vào tin đăng → Sao chép → dán vào đây"></textarea><div class="row"><button class="btn sm" data-act="parsePaste">Tự điền thông tin</button><button class="btn sm ghost" data-act="pasteClip">Dán từ bộ nhớ</button></div></details>
 <input data-filter="text" value="${esc(F.text)}" placeholder="Tìm địa chỉ, đường, đầu chủ, SĐT…">
 ${chipRow(["Tất cả", ...WARDS], F.ward, "fWard")}${chipRow(["Tất cả", ...STATUS], F.status, "fStatus")}${chipRow(["Tất cả", ...TYPES], F.type, "fType")}
 <div class="row"><span class="note">Sắp xếp</span><select data-filter="sort" style="width:auto">${opts(["Mới nhất", "Giá thấp", "Giá/m² thấp", "Điểm cao", "Rẻ so với khu vực"], F.sort)}</select></div>
@@ -469,6 +473,47 @@ ${cust ? `<h3>Nhu cầu</h3><label>Khu vực muốn mua</label><div class="check
 <div class="row" style="margin-top:16px"><button class="btn" data-act="saveC">Lưu</button><button class="btn ghost" data-act="cancelEdit">Huỷ</button>${sheet.id ? `<button class="btn ghost" data-act="delItem">Xoá</button>` : ""}</div>`;
 }
 
+
+/* ---------- Đọc tin đăng dán vào (Đại Thế Kỷ, Zalo, Facebook…) ---------- */
+function parsePost(raw) {
+  const t = String(raw || ""), n = norm(t), d = blankL();
+  const dec = x => parseFloat(String(x).replace(",", "."));
+  let m;
+  if ((m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:tỷ|ty|tỉ)\s*(\d{1,3})?/i))) d.ask = String(+(dec(m[1]) + (m[2] ? +m[2] / (m[2].length === 1 ? 10 : m[2].length === 2 ? 100 : 1000) : 0)).toFixed(3));
+  else if ((m = t.match(/(\d{3,4})\s*(?:triệu|tr)\b/i))) d.ask = String(+m[1] / 1000);
+  if ((m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:m2|m²|㎡|mét vuông)/i))) d.area = String(dec(m[1]));
+  if ((m = t.match(/(\d+(?:[.,]\d+)?)\s*m?\s*[x×*]\s*(\d+(?:[.,]\d+)?)/i))) { d.w = String(dec(m[1])); d.l = String(dec(m[2])); if (!d.area) d.area = String(+(dec(m[1]) * dec(m[2])).toFixed(1)); }
+  if ((m = n.match(/(\d+)\s*(?:lau|tang)/))) d.floors = String(+m[1] + (/tret/.test(n) && /lau/.test(m[0]) ? 1 : 0));
+  else if (/tret|cap 4/.test(n)) d.floors = "1";
+  if ((m = t.match(/(?:\+?84|0)[\s.]?\d{2,3}[\s.]?\d{3}[\s.]?\d{3,4}/))) d.phone = phoneN(m[0]);
+  if ((m = t.match(/https?:\/\/\S+/))) { const u = m[0].replace(/[),.]+$/, ""); if (/facebook\.com|fb\.com/.test(u)) d.fb = u; else d.link = u; }
+  d.legal = /so hong rieng|shr\b/.test(n) ? "Sổ hồng riêng" : /so hong|so do|co so/.test(n) ? (/so do/.test(n) ? "Sổ đỏ" : "Sổ hồng riêng") : /so chung/.test(n) ? "Sổ chung" : /vi bang/.test(n) ? "Vi bằng" : /dang lam so|cho so/.test(n) ? "Đang làm sổ" : "Khác";
+  d.alley = /mat tien|mt duong|mat duong/.test(n) ? "Mặt tiền" : /hem xe hoi|hxh|oto|o to|xe hoi/.test(n) ? "Hẻm xe hơi" : /hem xe may|hxm/.test(n) ? "Hẻm xe máy" : /hem/.test(n) ? "Hẻm 3–5m" : "Chưa rõ";
+  d.type = /can ho|chung cu|apartment/.test(n) ? "Căn hộ" : /dat nen|ban dat|lo dat|\bdat\b|\bnen\b/.test(n) && !/nha/.test(n.slice(0, 80)) ? "Đất nền" : "Nhà phố";
+  for (const w of WARDS) if (w !== "Khác" && n.includes(norm(w).replace(" (cu)", ""))) { d.ward = w; break; }
+  if (/\bplb\b/.test(n)) d.ward = "Phước Long B"; else if (/\bpla\b/.test(n)) d.ward = "Phước Long A";
+  for (const k of DIRS.slice(1).sort((a, b) => b.length - a.length)) if (n.includes("huong " + norm(k))) { d.dir = k; break; }
+  const known = [...new Set(["Đỗ Xuân Hợp", "Dương Đình Hội", "Tây Hòa", "Đình Phong Phú", "Lã Xuân Oai", "Nguyễn Duy Trinh", "Lò Lu", "Trường Lưu", "Long Thuận", "Bưng Ông Thoàn", "Nguyễn Xiển", "Liên Phường", "Đồng Văn Cống", "Phước Thiện", "Võ Chí Công", "Hồ Bá Phấn", "Man Thiện", "Lê Văn Việt", "Tăng Nhơn Phú", "Ích Thạnh", "Nguyễn Văn Tăng", "Long Phước", "Gò Cát", "Phú Hữu", "Đường số 1", ...L.map(l => l.street).filter(x => x && x.length > 4)])].sort((a, b) => b.length - a.length);
+  d.street = known.find(k => n.includes(norm(k))) || "";
+  if (!d.street && (m = t.match(/(?:[Đđ]ường|ĐƯỜNG|[Mm]ặt tiền|MẶT TIỀN)\s+((?:[A-ZĐÂĂÊÔƠƯÀ-ỹ][\p{Ll}̀-ͯ]*\s?){1,4})/u))) d.street = m[1].trim();
+  m = t.match(/(?:số nhà|số|hẻm|hxh)\s*(\d+[\w/]*)/i);
+  d.addr = d.street ? (m ? `${m[0]} ${d.street}` : `Đường ${d.street}`) : "";
+  const loc = parseLoc(t); if (loc) { d.lat = loc.lat; d.lng = loc.lng; }
+  const am = ["chợ", "trường", "bệnh viện", "vinhomes", "công viên", "siêu thị", "metro", "vành đai", "cao tốc", "khu công nghệ cao", "đại học"].filter(k => n.includes(norm(k)));
+  d.amen = am.map(k => k[0].toUpperCase() + k.slice(1)).join(", ");
+  d.src = /daitheky|dai the ky/.test(n) ? "Đại Thế Kỷ" : /zalo/.test(n) ? "Zalo" : /facebook|fb\.com/.test(n) ? "Facebook" : /chotot|cho tot/.test(n) ? "Chợ Tốt" : "Đại Thế Kỷ";
+  d.ownerType = /chinh chu|cc ban|chu nha/.test(n) ? "Chính chủ" : "Chưa rõ";
+  d.notes = t.trim().slice(0, 3000);
+  return d;
+}
+function openParsed(text) {
+  const d = parsePost(text);
+  const p = phoneN(d.phone), c = p.length > 8 ? C.find(x => phoneN(x.phone) === p) : null;
+  if (c) { d.owner = c.name; d.fb = d.fb || c.fb || ""; if (ROLES.includes(c.role)) d.ownerType = OWNER.includes(c.role) ? c.role : d.ownerType; }
+  draft = d; openSheet({ kind: "editL" });
+  toast("Đã điền từ tin dán vào. Anh kiểm tra lại, ghim vị trí rồi Lưu.", 4500);
+}
+
 /* ---------- Lưu ---------- */
 // Cập nhật ngay trên máy để màn hình không phải chờ máy chủ.
 function put(colName, id, data) {
@@ -532,6 +577,8 @@ document.addEventListener("click", async e => {
     case "openC": openSheet({ kind: "C", id, live: true }); break;
     case "openP": openSheet({ kind: "P", id, live: true }); break;
     case "newL": draft = blankL(); openSheet({ kind: "editL" }); break;
+    case "parsePaste": { const v = $("#pasteBox").value.trim(); if (!v) { toast("Anh dán nội dung tin vào ô trước"); break; } openParsed(v); $("#pasteBox").value = ""; break; }
+    case "pasteClip": try { const v = await navigator.clipboard.readText(); if (v) openParsed(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "newC": draft = blankC("Khách hàng"); openSheet({ kind: "editC" }); break;
     case "newP": draft = blankC("Đầu chủ"); openSheet({ kind: "editC" }); break;
     case "editL": { const o = find(L, sheet.id); draft = { ...blankL(), ...structuredClone(o) }; sheet = { kind: "editL", id: o.id }; renderSheet(); break; }
