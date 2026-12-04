@@ -43,6 +43,7 @@ function parseLoc(s) {
   return m ? { lat: +m[1], lng: +m[2] } : null;
 }
 const gmaps = o => o.lat != null ? `https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([o.addr || o.name, o.ward, "Thủ Đức, TP.HCM"].filter(Boolean).join(", "))}`;
+const streetView = o => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${o.lat},${o.lng}`;
 const directions = o => o.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}` : gmaps(o);
 function toast(t, ms = 2600) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => el.hidden = true, ms); }
 const onErr = e => toast("Chưa lưu được: " + (e && e.code || "lỗi kết nối"), 4000);
@@ -380,7 +381,7 @@ function detailL() {
   const fit = customers().filter(c => matches(c).some(x => x.id === l.id));
   return `<span class="tag st${Math.max(0, STATUS.indexOf(l.status))}">${esc(l.status)}</span><h2 style="margin-top:6px">${esc(l.addr || l.street || "Căn chưa có địa chỉ")}</h2><div class="meta">${esc(l.ward)} · ${esc(l.type)}</div>
 ${photosView(l.photos)}
-<div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a><button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button></div>
+<div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button></div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 <h3>Đầu chủ</h3><div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l)}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
@@ -394,7 +395,7 @@ function detailS() {
   return `<span class="tag">${esc(s.kind)}</span><h2 style="margin-top:6px">${esc(s.name || "Điểm khảo sát")}</h2><div class="meta">${esc(s.ward)}${s.surveyDate ? " · khảo sát " + esc(fmtD(s.surveyDate)) : ""}</div>
 ${s.approx ? `<div class="warn">Vị trí gần đúng. Khi tới nơi, bấm Sửa → “Lấy GPS” để cập nhật.</div>` : ""}
 ${photosView(s.photos)}
-<div class="row" style="margin-top:12px"><button class="btn" data-act="editS">Sửa / đánh giá</button><a class="btn ghost" href="${esc(directions(s))}" target="_blank" rel="noopener">Chỉ đường</a><button class="btn ghost" data-act="showOnMap" data-id="${esc(s.id)}">Xem trên bản đồ</button></div>
+<div class="row" style="margin-top:12px"><button class="btn" data-act="editS">Sửa / đánh giá</button><a class="btn ghost" href="${esc(directions(s))}" target="_blank" rel="noopener">Chỉ đường</a>${s.lat != null ? `<a class="btn ghost" href="${esc(streetView(s))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(s.id)}">Xem trên bản đồ</button></div>
 <h3>Đánh giá ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? SCRIT.filter(([k]) => s.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(s.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm.</p>`}${s.rateNote ? `<p>${esc(s.rateNote)}</p>` : ""}
 ${near.length ? `<h3>Căn đang bán trong bán kính 600 m (${near.length})</h3>${near.slice(0, 10).map(lCard).join("")}` : ""}
 ${logsView(s.logs, "S")}`;

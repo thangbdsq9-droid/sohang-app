@@ -45,7 +45,7 @@ Anh cần làm 3 việc, mỗi việc khoảng 10 phút.
 - **iPhone:** mở link bằng Safari, bấm nút Chia sẻ, chọn **Thêm vào MH chính**.
 - **Android:** mở bằng Chrome, bấm ⋮ rồi chọn **Cài đặt ứng dụng**.
 
-Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công cụ → Dữ liệu → Nhập dữ liệu** và chọn file `so-hang-du-lieu-nhap.json` (87 căn Chợ Tốt).
+Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công cụ → Dữ liệu → Nhập dữ liệu** và chọn file `so-hang-du-lieu-nhap.json` (184 căn Chợ Tốt và Đại Thế Kỷ, 41 đầu chủ/chuyên gia).
 
 ## Cách dùng khi đi khảo sát
 
