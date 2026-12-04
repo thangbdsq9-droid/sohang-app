@@ -787,9 +787,10 @@ async function importJson(file) {
       if (p.url.startsWith("data:")) { const b = await (await fetch(p.url)).blob(); return store.upload(b); }
       if (p.path && p.path.startsWith("idb:")) p.path = null;
       return p; };
-    const put = async (colName, arr) => { for (const o of arr || []) { const { id, ...d } = o; if (d.photos) d.photos = (await Promise.all(d.photos.map(fix))).filter(p => p.url || p.path); store.save(colName, id || null, d, onErr); n++; } };
+    const have = new Set([...L, ...S, ...C].map(x => x.id)); let skip = 0;
+    const put = async (colName, arr) => { for (const o of arr || []) { const { id, ...d } = o; if (id && have.has(id)) { skip++; continue; } if (d.photos) d.photos = (await Promise.all(d.photos.map(fix))).filter(p => p.url || p.path); store.save(colName, id || null, d, onErr); n++; } };
     if (Array.isArray(j)) await put("listings", j); else { await put("listings", j.listings); await put("spots", j.spots); await put("contacts", j.contacts); }
-    importMsg = `Đã nhập ${n} mục.`; m.textContent = importMsg;
+    importMsg = `Đã nhập ${n} mục mới.` + (skip ? ` Bỏ qua ${skip} mục đã có trong app (giữ nguyên đánh giá, ảnh, nhật ký của anh).` : ""); m.textContent = importMsg;
   } catch (e) { importMsg = "File không đúng định dạng: " + e.message; m.textContent = importMsg; }
 }
 async function exportJson() {
