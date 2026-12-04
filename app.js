@@ -400,7 +400,7 @@ function closeSheet() { if (draft && draft._new) draft._new.forEach(p => store.d
 function renderSheet() {
   if (!sheet) return;
   const box = $(".sheet-in"), st = box.scrollTop;
-  const html = sheet.kind === "L" ? detailL() : sheet.kind === "S" ? detailS() : sheet.kind === "C" ? detailC() : sheet.kind === "P" ? detailP() : sheet.kind === "editL" ? formL() : sheet.kind === "editS" ? formS() : sheet.kind === "editC" ? formC() : sheet.kind === "chooser" ? chooser() : "";
+  const html = sheet.kind === "L" ? detailL() : sheet.kind === "S" ? detailS() : sheet.kind === "C" ? detailC() : sheet.kind === "P" ? detailP() : sheet.kind === "editL" ? formL() : sheet.kind === "editS" ? formS() : sheet.kind === "editC" ? formC() : sheet.kind === "chooser" ? chooser() : sheet.kind === "QH" ? viewQH() : "";
   if (html == null) { closeSheet(); return; }
   $("#sheetBody").innerHTML = html; box.scrollTop = st;
 }
@@ -602,10 +602,47 @@ function applySo(text) {
   const det = document.querySelector("details.paste #soBox"); if (det) det.closest("details").open = true;
 }
 const QH_URL = "https://gisxaydung.tphcm.gov.vn/tracuuttqh";
-async function openQuyHoach(l) {
-  const txt = [l.soTo ? `Tờ ${l.soTo}` : "", l.soThua ? `thửa ${l.soThua}` : "", `phường ${String(l.ward || "").replace(" (cũ)", "")}`, "Quận 9 cũ (TP Thủ Đức)", l.lat != null ? `Tọa độ ${(+l.lat).toFixed(6)}, ${(+l.lng).toFixed(6)}` : ""].filter(Boolean).join(", ");
-  try { await navigator.clipboard.writeText(txt); toast("Đã chép: " + txt + ". Dán vào ô tra cứu.", 6000); } catch (_) { toast(txt, 8000); }
-  window.open(QH_URL, "_blank", "noopener");
+/* Đổi WGS84 (GPS) sang VN-2000, múi 3° kinh tuyến trục 105°45' (TP.HCM), như trang GIS của Sở QH-KT dùng */
+function toVN2000(lat, lng) {
+  const a = 6378137, f = 1 / 298.257223563, e2 = f * (2 - f), r = Math.PI / 180;
+  const la = lat * r, lo = lng * r, N = a / Math.sqrt(1 - e2 * Math.sin(la) ** 2);
+  let X = N * Math.cos(la) * Math.cos(lo), Y = N * Math.cos(la) * Math.sin(lo), Z = N * (1 - e2) * Math.sin(la);
+  // Tham số chính thức VN2000 -> WGS84, áp dụng ngược lại
+  const tx = -191.90441429, ty = -39.30318279, tz = -111.45032835, s = 0.252906278e-6, sr = r / 3600;
+  const rx = -0.00928836 * sr, ry = 0.01975479 * sr, rz = -0.00427372 * sr;
+  X -= tx; Y -= ty; Z -= tz; X /= 1 + s; Y /= 1 + s; Z /= 1 + s;
+  [X, Y, Z] = [X + rz * Y - ry * Z, -rz * X + Y + rx * Z, ry * X - rx * Y + Z];
+  const p = Math.hypot(X, Y), L2 = Math.atan2(Y, X); let B = Math.atan2(Z, p * (1 - e2));
+  for (let i = 0; i < 6; i++) { const n = a / Math.sqrt(1 - e2 * Math.sin(B) ** 2); B = Math.atan2(Z + e2 * n * Math.sin(B), p); }
+  const k0 = 0.9999, L0 = 105.75 * r, ep2 = e2 / (1 - e2), n = a / Math.sqrt(1 - e2 * Math.sin(B) ** 2);
+  const T = Math.tan(B) ** 2, C2 = ep2 * Math.cos(B) ** 2, A = (L2 - L0) * Math.cos(B);
+  const M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * B - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * B) + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * B) - (35 * e2 ** 3 / 3072) * Math.sin(6 * B));
+  const x = k0 * (M + n * Math.tan(B) * (A ** 2 / 2 + (5 - T + 9 * C2 + 4 * C2 ** 2) * A ** 4 / 24 + (61 - 58 * T + T ** 2 + 600 * C2 - 330 * ep2) * A ** 6 / 720));
+  const y = 500000 + k0 * n * (A + (1 - T + C2) * A ** 3 / 6 + (5 - 18 * T + T ** 2 + 72 * C2 - 58 * ep2) * A ** 5 / 120);
+  return { x, y };
+}
+const vnNum = v => v.toFixed(3).replace(".", ",");
+function viewQH() {
+  const l = find(L, sheet.id); if (!l) return null;
+  const ward = String(l.ward || "").replace(" (cũ)", "");
+  const row = (t, v) => v ? `<div class="crit"><span>${t}</span><span style="display:flex;gap:8px;align-items:center"><b>${esc(v)}</b><button class="btn sm ghost" data-act="copyTxt" data-v="${esc(v)}">Chép</button></span></div>` : "";
+  let co = "";
+  if (l.lat != null) {
+    const c = toVN2000(+l.lat, +l.lng), d = 2;
+    const pts = [[c.x + d, c.y - d], [c.x + d, c.y + d], [c.x - d, c.y + d], [c.x - d, c.y - d]];
+    co = `<h3>Tab “Tọa độ” (VN-2000)</h3><p class="note">Vị trí ghim đổi sang hệ VN-2000 (kinh tuyến trục 105°45′). Ô bên trái là X (số 1.1…/1.2…), ô bên phải là Y (số 6…). Trang cần 4 góc thì dán 4 dòng dưới, đó là một ô vuông 4 m quanh ghim.</p>
+${row("X (Bắc)", vnNum(c.x))}${row("Y (Đông)", vnNum(c.y))}
+${pts.map((q, i) => row("Góc " + (i + 1), vnNum(q[0]) + "  " + vnNum(q[1]))).join("")}
+<p class="note">Ghim lệch thì kết quả lệch theo. Ghim đúng nóc nhà (dùng ảnh vệ tinh) để tra chính xác.</p>`;
+  } else co = `<div class="warn">Căn chưa ghim vị trí nên chưa có tọa độ VN-2000. Anh ghim vị trí trước, hoặc tra bằng tab “Số thửa đất”.</div>`;
+  return `<h2>Tra quy hoạch</h2><div class="meta">${esc(l.addr || "")}</div>
+<a class="btn" style="width:100%;margin:12px 0" href="${esc(QH_URL)}" target="_blank" rel="noopener">Mở trang GIS Sở Quy hoạch – Kiến trúc</a>
+<h3>Tab “Số thửa đất”</h3>
+${row("Tỉnh/Thành", "Hồ Chí Minh")}${row("Phường cũ", ward)}${row("Số tờ", l.soTo)}${row("Số thửa", l.soThua)}
+${!l.soTo || !l.soThua ? `<p class="note">Chưa có tờ/thửa. Bấm “Sửa” ở căn → mục Thông tin sổ để dán chữ từ sổ.</p>` : ""}
+${co}
+<h3>Ghi kết quả</h3><p class="note">Tra xong, quay lại căn, bấm “Sửa” và ghi vào ô <b>Kết quả tra quy hoạch</b> (chức năng sử dụng đất, lộ giới, đồ án…).</p>
+<button class="btn ghost" style="width:100%" data-act="openL" data-id="${esc(l.id)}">← Quay lại căn</button>`;
 }
 function openParsed(text) {
   const d = parsePost(text);
@@ -680,7 +717,8 @@ document.addEventListener("click", async e => {
     case "newL": draft = blankL(); openSheet({ kind: "editL" }); break;
     case "parseSo": { const v = ($("#soBox") || {}).value || ""; if (!v.trim()) { toast("Anh dán chữ trên sổ vào ô trước"); break; } applySo(v); break; }
     case "soClip": try { const v = await navigator.clipboard.readText(); if (v) applySo(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
-    case "quyHoach": { const l = find(L, sheet && sheet.id); if (l) openQuyHoach(l); break; }
+    case "quyHoach": openSheet({ kind: "QH", id: sheet.id }); break;
+    case "copyTxt": try { await navigator.clipboard.writeText(a.dataset.v); toast("Đã chép: " + a.dataset.v); } catch (_) { toast("Không chép được, anh bấm giữ để copy"); } break;
     case "parsePaste": { const v = $("#pasteBox").value.trim(); if (!v) { toast("Anh dán nội dung tin vào ô trước"); break; } openParsed(v); $("#pasteBox").value = ""; break; }
     case "pasteClip": try { const v = await navigator.clipboard.readText(); if (v) openParsed(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "newC": draft = blankC("Khách hàng"); openSheet({ kind: "editC" }); break;
