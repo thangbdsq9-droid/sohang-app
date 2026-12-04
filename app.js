@@ -601,7 +601,7 @@ function applySo(text) {
   const msg = $("#soMsg"); if (msg) msg.textContent = got.length ? "Đã điền: " + got.join(", ") + ". Anh kiểm tra lại cho đúng." : "Chưa đọc được. Anh chép phần có chữ “Thửa đất số”, “Tờ bản đồ số”.";
   const det = document.querySelector("details.paste #soBox"); if (det) det.closest("details").open = true;
 }
-const QH_URL = "https://thongtinquyhoach.hochiminhcity.gov.vn/";
+const QH_URL = "https://gisxaydung.tphcm.gov.vn/tracuuttqh";
 async function openQuyHoach(l) {
   const txt = [l.soTo ? `Tờ ${l.soTo}` : "", l.soThua ? `thửa ${l.soThua}` : "", `phường ${String(l.ward || "").replace(" (cũ)", "")}`, "Quận 9 cũ (TP Thủ Đức)", l.lat != null ? `Tọa độ ${(+l.lat).toFixed(6)}, ${(+l.lng).toFixed(6)}` : ""].filter(Boolean).join(", ");
   try { await navigator.clipboard.writeText(txt); toast("Đã chép: " + txt + ". Dán vào ô tra cứu.", 6000); } catch (_) { toast(txt, 8000); }
