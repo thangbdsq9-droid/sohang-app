@@ -303,7 +303,7 @@ function matches(c) {
     .sort((a, b) => b.s - a.s).map(x => x.l);
 }
 function shareText(l) {
-  return [`${l.type} ${l.area || "?"} m²${l.w ? ` (${l.w} × ${l.l || "?"})` : ""}${l.floors ? `, ${l.floors} tầng` : ""}`, `${l.addr || l.street || ""}, ${l.ward}`, `Giá: ${ty(num(l.ask))}`, `Pháp lý: ${l.legal}`, l.alley && l.alley !== "Chưa rõ" ? `Đường vào: ${l.alley}` : "", l.dir ? `Hướng: ${l.dir}` : "", l.amen ? `Tiện ích: ${l.amen}` : "", l.lat != null ? `Vị trí: https://maps.google.com/?q=${l.lat},${l.lng}` : ""].filter(Boolean).join("\n");
+  return [`${l.type} ${l.area || "?"} m²${l.w ? ` (${l.w} × ${l.l || "?"})` : ""}${l.floors ? `, ${l.floors} tầng` : ""}`, `${l.addr || l.street || ""}, ${l.ward}`, `Giá: ${ty(num(l.ask))}`, `Pháp lý: ${l.legal}`, l.alley && l.alley !== "Chưa rõ" ? `Đường vào: ${l.alley}` : "", l.dir ? `Hướng: ${l.dir}` : "", l.amen ? `Tiện ích: ${l.amen}` : "", (c => c && c.tang ? `Xây được (ước tính): ${c.tang} tầng, sàn trệt ${c.foot.toFixed(0)} m², tổng sàn ≈ ${c.san.toFixed(0)} m²` : "")(buildCalc(l)), l.lat != null ? `Vị trí: https://maps.google.com/?q=${l.lat},${l.lng}` : ""].filter(Boolean).join("\n");
 }
 async function share(text) {
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === "AbortError") return; }
@@ -427,12 +427,13 @@ function detailL() {
   const u = unit(l), m = wardMed(l), a = avgRate(l.rate), owner = l.ownerId ? find(C, l.ownerId) : null;
   const facts = [["Diện tích", l.area ? l.area + " m²" : ""], ["Kích thước", l.w ? `${l.w} × ${l.l || "?"} m` : ""], ["Số tầng", l.floors], ["Hướng", l.dir], ["Đường vào", l.alley], ["Pháp lý", l.legal], ["Giá chào", num(l.ask) ? ty(num(l.ask)) : ""], ["Giá chốt", num(l.deal) ? ty(num(l.deal)) : ""], ["Đơn giá", u ? u.toFixed(1) + " tr/m²" : ""], ["Trung bình khu vực", m ? m.toFixed(1) + " tr/m²" : ""], ["Tiện ích", l.amen], ["Nguồn", l.src],
     ["Tờ / thửa", l.soTo || l.soThua ? `Tờ ${l.soTo || "?"}, thửa ${l.soThua || "?"}` : ""], ["DT trên sổ", l.dtSo ? l.dtSo + " m²" : ""], ["Đất ở (thổ cư)", l.dtOdt ? l.dtOdt + " m²" : ""], ["DT sàn XD", l.dtSan ? l.dtSan + " m²" : ""],
-    ["Mục đích SD", l.mucDich], ["Thời hạn", l.thoiHan], ["Nguồn gốc", l.nguonGoc], ["Địa chỉ trên sổ", l.soAddr], ["Số seri sổ", l.soSeri], ["Quy hoạch", l.quyHoach]].filter(f => f[1]);
+    ["Mục đích SD", l.mucDich], ["Thời hạn", l.thoiHan], ["Nguồn gốc", l.nguonGoc], ["Địa chỉ trên sổ", l.soAddr], ["Số seri sổ", l.soSeri], ["Quy hoạch", l.quyHoach], ["Chức năng SDĐ", l.chucNang], ["Lộ giới", l.loGioi ? l.loGioi + " m" : ""]].filter(f => f[1]);
   const fit = customers().filter(c => matches(c).some(x => x.id === l.id));
   return `<span class="tag st${Math.max(0, STATUS.indexOf(l.status))}">${esc(l.status)}</span><h2 style="margin-top:6px">${esc(l.addr || l.street || "Căn chưa có địa chỉ")}</h2><div class="meta">${esc(l.ward)} · ${esc(l.type)}</div>
 ${photosView(l.photos)}
 <div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button></div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
+${buildBlock(l)}
 <h3>Đầu chủ</h3><div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l)}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
 ${fit.length ? `<h3>Khách đang tìm căn như này (${fit.length})</h3>${fit.map(c => `<div class="card" data-act="openC" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><div class="meta">${needText(c)}</div></div>`).join("")}` : ""}
@@ -503,6 +504,8 @@ ${f("soAddr", "Địa chỉ thửa đất (ghi trên sổ)")}
 ${f("mucDich", "Mục đích sử dụng", 'placeholder="Đất ở tại đô thị 60 m²; Đất trồng cây lâu năm 25 m²"')}
 <div class="g2">${f("thoiHan", "Thời hạn sử dụng")}${f("nguonGoc", "Nguồn gốc sử dụng")}</div>
 ${f("quyHoach", "Kết quả tra quy hoạch", 'placeholder="VD: Đất ở hiện hữu, lộ giới 12m, lùi 2m…"')}
+<h3>Chỉ tiêu xây dựng (để tính xây được gì)</h3><p class="note">Lấy trên trang GIS, mục “Ô chức năng”. Ô nào không có thì bỏ trống, app dùng quy định chung của TP.</p>
+<div class="g3">${sel("chucNang", "Chức năng SDĐ", CHUCNANG)}${f("loGioi", "Lộ giới (m)", 'inputmode="decimal" placeholder="VD 12"')}${f("luiTruoc", "Lùi trước (m)", 'inputmode="decimal"')}${f("tangGIS", "Tầng cao tối đa", 'inputmode="numeric"')}${f("mdGIS", "Mật độ XD tối đa %", 'inputmode="decimal"')}${f("hsdGIS", "Hệ số SDĐ tối đa", 'inputmode="decimal"')}</div>
 <h3>Đầu chủ</h3><div class="g2">${f("owner", "Tên")}${f("phone", "SĐT (dùng cho Zalo)", 'inputmode="tel"')}${sel("ownerType", "Là", OWNER)}${f("fb", "Link Facebook")}</div>
 ${f("link", "Link tin gốc")}
 <h3>Đánh giá sau khảo sát</h3><label>Ngày khảo sát</label><input type="date" data-f="surveyDate" value="${esc(d.surveyDate)}">
@@ -600,6 +603,46 @@ function applySo(text) {
   renderSheet();
   const msg = $("#soMsg"); if (msg) msg.textContent = got.length ? "Đã điền: " + got.join(", ") + ". Anh kiểm tra lại cho đúng." : "Chưa đọc được. Anh chép phần có chữ “Thửa đất số”, “Tờ bản đồ số”.";
   const det = document.querySelector("details.paste #soBox"); if (det) det.closest("details").open = true;
+}
+/* ---------- Ước tính xây dựng ----------
+   Mật độ theo diện tích lô (Quy chế kiến trúc TP.HCM, QĐ 81/2026/QĐ-UBND, theo bảng của QCVN 01): nội suy tuyến tính.
+   Tầng theo lộ giới: chỉ điền các mốc đã có nguồn; mốc chưa rõ để null và dùng tầng cao theo GIS.
+   Khi có văn bản gốc, sửa bảng TANG_LG cho đủ. */
+const CHUCNANG = ["", "Đất ở hiện hữu", "Đất ở mới", "Đất hỗn hợp", "Đất cây xanh", "Đất giao thông", "Đất công trình công cộng", "Khác"];
+const MD_TABLE = [[50, 100], [100, 90], [200, 70], [300, 60], [500, 50], [1000, 40]];
+const TANG_LG = [[0, 3.5, 3], [3.5, 16, null], [16, Infinity, 6]];
+function mdMax(S) {
+  if (S <= MD_TABLE[0][0]) return MD_TABLE[0][1];
+  for (let i = 1; i < MD_TABLE.length; i++) { const [a, ma] = MD_TABLE[i - 1], [b, mb] = MD_TABLE[i]; if (S <= b) return ma + (mb - ma) * (S - a) / (b - a); }
+  return MD_TABLE[MD_TABLE.length - 1][1];
+}
+function buildCalc(l) {
+  const S = num(l.dtSo) || num(l.area); if (!S) return null;
+  const W = num(l.w), D = num(l.l), lui = num(l.luiTruoc) || 0, lg = num(l.loGioi), odt = num(l.dtOdt);
+  const why = [], warn = [];
+  let md = mdMax(S); why.push(`Mật độ tối đa theo diện tích lô ${S} m²: ${md.toFixed(0)}% (quy chế kiến trúc TP.HCM).`);
+  if (num(l.mdGIS) && num(l.mdGIS) < md) { md = num(l.mdGIS); why.push(`Quy hoạch ô phố khống chế mật độ ${md}%.`); }
+  let foot = S * md / 100;
+  if (W && D && lui) { const f2 = W * Math.max(0, D - lui); if (f2 < foot) { foot = f2; why.push(`Trừ khoảng lùi trước ${lui} m: còn ${W} × ${(D - lui).toFixed(1)} m.`); } }
+  let tang = null, src = "";
+  const band = lg ? TANG_LG.find(([a, b]) => lg >= a && lg < b) : null;
+  if (band && band[2]) { tang = band[2]; src = `lộ giới ${lg} m`; }
+  if (num(l.tangGIS) && (!tang || num(l.tangGIS) < tang)) { tang = num(l.tangGIS); src = "quy hoạch phân khu (GIS)"; }
+  if (tang) why.push(`Tầng cao tối đa ${tang} tầng (theo ${src}).`);
+  else warn.push(lg ? `Chưa có số tầng cho lộ giới ${lg} m trong bảng của app: anh nhập “Tầng cao tối đa” theo GIS.` : "Chưa có lộ giới và tầng cao theo GIS nên chưa tính được số tầng.");
+  if (tang && num(l.hsdGIS)) { const t2 = Math.floor(num(l.hsdGIS) * S / foot + 1e-9); if (t2 < tang) { tang = t2; why.push(`Hệ số SDĐ ${l.hsdGIS} giới hạn còn ${t2} tầng.`); } }
+  if (lg && lg < 3.5) warn.push("Hẻm dưới 3,5 m: hệ số sử dụng đất có thể bị giảm.");
+  if (l.chucNang && !/^Đất ở|hỗn hợp/i.test(l.chucNang)) warn.push(`Chức năng quy hoạch là “${l.chucNang}”: thường không được xây mới, chỉ sửa chữa, cải tạo. Cần hỏi kỹ trước khi tư vấn khách.`);
+  if (odt && odt < S - 0.5) warn.push(`Đất ở chỉ ${odt} m² trên ${S} m²: muốn xây hết phải chuyển mục đích phần còn lại (tốn tiền sử dụng đất).`);
+  if (W && W < 3) warn.push("Mặt tiền dưới 3 m: lô nhỏ, hẹp thường bị hạn chế số tầng. Kiểm tra quy định lô đất nhỏ.");
+  return { S, md, foot, tang, san: tang ? foot * tang : null, why, warn };
+}
+function buildBlock(l) {
+  const c = buildCalc(l); if (!c) return "";
+  const r = (t, v) => `<tr><th>${t}</th><td style="white-space:normal"><b>${v}</b></td></tr>`;
+  return `<h3>Xây được gì (ước tính)</h3><div class="scroll"><table>${r("Mật độ xây dựng", c.md.toFixed(0) + "%")}${r("Diện tích xây dựng (sàn tầng trệt)", c.foot.toFixed(1) + " m²")}${r("Số tầng tối đa", c.tang ? c.tang + " tầng" : "chưa rõ")}${r("Tổng diện tích sàn", c.san ? "≈ " + c.san.toFixed(0) + " m²" : "—")}</table></div>
+<p class="note">${c.why.map(esc).join(" ")}</p>${c.warn.map(w => `<div class="warn">${esc(w)}</div>`).join("")}
+<p class="note">Chưa tính tầng lửng, tum thang, ban công. Đây là ước tính để trả lời khách nhanh, không thay giấy phép hay thông tin quy hoạch chính thức.</p>`;
 }
 const QH_URL = "https://gisxaydung.tphcm.gov.vn/tracuuttqh";
 /* Đổi WGS84 (GPS) sang VN-2000, múi 3° kinh tuyến trục 105°45' (TP.HCM), như trang GIS của Sở QH-KT dùng */
