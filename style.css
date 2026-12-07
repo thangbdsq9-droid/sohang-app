@@ -106,3 +106,7 @@ th{color:var(--mute);font-weight:500}
 @media (prefers-color-scheme:dark){.tag.own{background:#123049;color:#9cc9f5}.tag.mg{background:#3a2f2f;color:#d6bcbc}}
 .btn.zalo{background:#0068ff;color:#fff;border-color:#0068ff}.btn.fb{background:#1877f2;color:#fff;border-color:#1877f2}
 .contact.mini{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.contact.mini .btn{padding:5px 10px;font-size:13px}
+details.more{border:1px solid var(--line,#eadede);border-radius:12px;padding:10px 12px;margin:10px 0}
+details.more summary{font-weight:600;cursor:pointer;color:var(--accent,#b3203f)}
+.chips.pick{flex-wrap:wrap;overflow:visible}
+details.loc{margin:6px 0 10px}details.loc summary{cursor:pointer;color:var(--mute);font-size:14px;list-style:none}details.loc summary::-webkit-details-marker{display:none}

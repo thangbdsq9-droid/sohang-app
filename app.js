@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "07/12/2026 b";
+const APP_VER = "07/12/2026 c";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -618,38 +618,62 @@ const blankC = role => ({ name: "", role, phone: "", fb: "", area: "", notes: ""
 const f = (k, label, extra = "") => `<div><label>${label}</label><input data-f="${k}" value="${esc(draft[k])}" ${extra}></div>`;
 const sel = (k, label, list) => `<div><label>${label}</label><select data-f="${k}">${opts(list, draft[k])}</select></div>`;
 function locBlock() {
-  return `<label>Vị trí trên bản đồ</label><div class="note" id="locMsg">${draft.lat != null ? `Đã ghim: ${(+draft.lat).toFixed(6)}, ${(+draft.lng).toFixed(6)}` : "Chưa ghim vị trí"}</div>
-<div class="row" style="margin-top:6px"><button type="button" class="btn sm ghost" data-act="useGps">Lấy GPS chỗ đang đứng</button><button type="button" class="btn sm ghost" data-act="pickOnMap">Chọn trên bản đồ</button></div>
+  const ctrl = `<div class="row" style="margin-top:6px"><button type="button" class="btn sm ghost" data-act="useGps">Lấy GPS chỗ đang đứng</button><button type="button" class="btn sm ghost" data-act="pickOnMap">Chọn trên bản đồ</button></div>
 <input data-act="pasteLoc" placeholder="Hoặc dán link / tọa độ Google Maps" style="margin-top:8px">`;
+  return draft.lat != null
+    ? `<details class="loc"><summary><span id="locMsg">📍 Đã ghim: ${(+draft.lat).toFixed(6)}, ${(+draft.lng).toFixed(6)}</span> · <u>đổi vị trí</u></summary>${ctrl}</details>`
+    : `<label>Vị trí trên bản đồ</label><div class="note" id="locMsg">Chưa ghim vị trí</div>${ctrl}`;
 }
+function guessWard(d) {
+  if (d.lat == null) return null;
+  const near = L.filter(x => x.lat != null && x.ward && x.ward !== "Khác").map(x => [dist(x, d), x.ward]).filter(x => x[0] < 1500).sort((a, b) => a[0] - b[0]).slice(0, 7);
+  if (!near.length) return null; const c = {}; near.forEach(([, w]) => c[w] = (c[w] || 0) + 1);
+  return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0];
+}
+let openSecs = new Set();
+document.addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.sec) d.open ? openSecs.add(d.dataset.sec) : openSecs.delete(d.dataset.sec); }, true);
+const pick = (k, list, cur) => `<div class="chips pick">${list.filter(Boolean).map(v => `<button type="button" class="chip ${cur === v ? "on" : ""}" data-act="pick" data-k="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>`;
+const has = (d, ks) => ks.some(k => d[k] && String(d[k]).trim() && d[k] !== "Khác");
 function formL() {
   const d = draft, dup = L.filter(x => x.id !== sheet.id && ((phoneN(d.phone).length > 8 && phoneN(x.phone) === phoneN(d.phone) && norm(x.addr) === norm(d.addr)) || (norm(d.addr).length > 8 && norm(x.addr) === norm(d.addr))));
+  if (!sheet.id && !d._wardSet) { d._wardSet = true; const w = guessWard(d); if (w) d.ward = w; }
+  const fs = new Set(d.feats || []);
   return `<h2>${sheet.id ? "Sửa căn" : "Thêm căn"}</h2>
 ${dup.length ? `<div class="warn">Có thể trùng: ${dup.map(x => esc(x.addr)).join("; ")}</div>` : ""}
-<h3>Ảnh</h3>${photosEdit(d.photos)}
+${photosEdit(d.photos)}
 ${locBlock()}
-${f("addr", "Địa chỉ / mô tả vị trí", 'placeholder="Số nhà, hẻm, đường"')}
-<div class="g2">${f("street", "Tên đường (để định giá)")}${sel("ward", "Phường", WARDS)}</div>
-<div class="g3">${sel("type", "Loại", TYPES)}${f("area", "Diện tích m²", 'inputmode="decimal"')}${f("floors", "Số tầng", 'inputmode="decimal"')}${f("w", "Ngang (m)", 'inputmode="decimal"')}${f("l", "Dài (m)", 'inputmode="decimal"')}${sel("dir", "Hướng", DIRS)}</div>
-<div class="g2">${sel("alley", "Hẻm / mặt tiền", ALLEYS)}${sel("legal", "Pháp lý", LEGAL)}${f("ask", "Giá chào (tỷ)", 'inputmode="decimal"')}${f("deal", "Giá chốt (tỷ)", 'inputmode="decimal"')}${sel("status", "Trạng thái", STATUS)}${sel("src", "Nguồn", SRC)}</div>
-${f("amen", "Tiện ích chính xung quanh", 'placeholder="Gần chợ, trường, Vinhomes Grand Park…"')}
-<h3>Đặc điểm nổi bật</h3><div class="checks">${FEATS.map(x => `<label><input type="checkbox" data-feat="${esc(x)}" ${(d.feats || []).includes(x) ? "checked" : ""}>${esc(x)}</label>`).join("")}</div>
-<div class="g3">${f("pn", "Phòng ngủ", 'inputmode="numeric"')}${f("wc", "WC", 'inputmode="numeric"')}${f("namXay", "Năm xây", 'inputmode="numeric" placeholder="VD 2018"')}${f("thue", "Đang cho thuê (tr/tháng)", 'inputmode="decimal"')}${f("ngang2", "Đường trước nhà rộng (m)", 'inputmode="decimal"')}${f("fbPost", "Link bài Facebook")}</div>
-<h3>Thông tin sổ (thửa đất)</h3>
-<details class="paste"><summary>Dán chữ từ ảnh sổ (tự điền tờ, thửa, diện tích…)</summary><p class="note">Chụp trang sổ có phần "Thửa đất". iPhone: mở ảnh, bấm giữ vào chữ, <b>Chọn tất cả → Sao chép</b>. Android: mở ảnh bằng <b>Google Ống kính → Văn bản → Sao chép</b>. Rồi dán vào ô dưới. App không lưu tên, CCCD của chủ sổ.</p><textarea id="soBox" placeholder="Dán chữ trên sổ vào đây"></textarea><div class="row"><button type="button" class="btn sm" data-act="parseSo">Tự điền thông tin sổ</button><button type="button" class="btn sm ghost" data-act="soClip">Dán từ bộ nhớ</button></div><div class="note" id="soMsg"></div></details>
-<div class="g3">${f("soTo", "Tờ bản đồ số", 'inputmode="numeric"')}${f("soThua", "Thửa đất số", 'inputmode="numeric"')}${f("dtSo", "DT trên sổ m²", 'inputmode="decimal"')}${f("dtOdt", "Đất ở (thổ cư) m²", 'inputmode="decimal"')}${f("dtSan", "DT sàn XD m²", 'inputmode="decimal"')}${f("soSeri", "Số seri sổ")}</div>
-${f("soAddr", "Địa chỉ thửa đất (ghi trên sổ)")}
-${f("mucDich", "Mục đích sử dụng", 'placeholder="Đất ở tại đô thị 60 m²; Đất trồng cây lâu năm 25 m²"')}
-<div class="g2">${f("thoiHan", "Thời hạn sử dụng")}${f("nguonGoc", "Nguồn gốc sử dụng")}</div>
-${f("quyHoach", "Kết quả tra quy hoạch", 'placeholder="VD: Đất ở hiện hữu, lộ giới 12m, lùi 2m…"')}
-<h3>Chỉ tiêu xây dựng (để tính xây được gì)</h3><p class="note">Lấy trên trang GIS, mục “Ô chức năng”. Ô nào không có thì bỏ trống, app dùng quy định chung của TP.</p>
-<div class="g3">${sel("chucNang", "Chức năng SDĐ", CHUCNANG)}${f("loGioi", "Lộ giới (m)", 'inputmode="decimal" placeholder="VD 12"')}${f("luiTruoc", "Lùi trước (m)", 'inputmode="decimal"')}${f("tangGIS", "Tầng cao tối đa", 'inputmode="numeric"')}${f("mdGIS", "Mật độ XD tối đa %", 'inputmode="decimal"')}${f("hsdGIS", "Hệ số SDĐ tối đa", 'inputmode="decimal"')}</div>
-<h3>Đầu chủ</h3><div class="g2">${f("owner", "Tên")}${f("phone", "SĐT (dùng cho Zalo)", 'inputmode="tel"')}${sel("ownerType", "Là", OWNER)}${f("fb", "Link Facebook")}</div>
-${f("link", "Link tin gốc")}
-<h3>Đánh giá sau khảo sát</h3><label>Ngày khảo sát</label><input type="date" data-f="surveyDate" value="${esc(d.surveyDate)}">
-<div id="starBox" style="margin-top:8px">${starsUI(CRIT, d.rate)}</div>
-<label>Nhận xét</label><textarea data-f="rateNote" placeholder="Thực tế so với tin, điểm cộng, điểm trừ, khả năng thương lượng…">${esc(d.rateNote)}</textarea>
-<label>Ghi chú</label><textarea data-f="notes">${esc(d.notes)}</textarea>
+<div class="g3">${f("ask", "Giá chào (tỷ)", 'inputmode="decimal"')}${f("area", "Diện tích m²", 'inputmode="decimal"')}${f("floors", "Số tầng", 'inputmode="decimal"')}${f("w", "Ngang (m)", 'inputmode="decimal"')}${f("l", "Dài (m)", 'inputmode="decimal"')}${f("phone", "SĐT đầu chủ", 'inputmode="tel"')}</div>
+<label>Loại</label>${pick("type", TYPES, d.type)}
+<label>Đường vào</label>${pick("alley", ALLEYS, d.alley)}
+<label>Pháp lý</label>${pick("legal", LEGAL, d.legal)}
+<label>Hướng</label>${pick("dir", DIRS, d.dir)}
+<label>Đặc điểm</label><div class="chips pick">${FEATS.map(x => `<button type="button" class="chip ${fs.has(x) ? "on" : ""}" data-act="pickFeat" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+<div class="g2">${f("addr", "Địa chỉ", 'placeholder="Số nhà, hẻm, đường"')}${sel("ward", "Phường", WARDS)}</div>
+<label>Người bán</label>${pick("ownerType", OWNER, d.ownerType)}
+<label>Chấm điểm khảo sát</label><div id="starBox">${starsUI(CRIT, d.rate)}</div>
+<label>Ghi chú</label><textarea data-f="notes" placeholder="Hiện trạng, điểm cộng, điểm trừ, khả năng thương lượng…">${esc(d.notes)}</textarea>
+<div class="row" style="margin:14px 0 6px"><button class="btn" data-act="saveL">Lưu</button><button class="btn ghost" data-act="cancelEdit">Huỷ</button></div>
+
+<p class="note" style="margin-top:14px">Các mục dưới không bắt buộc, bấm vào để mở khi cần.</p>
+<details class="more" data-sec="chitiet" ${openSecs.has("chitiet") || has(d, ["deal", "pn", "wc", "namXay", "thue", "amen", "owner", "fb", "link", "fbPost", "street"]) ? "open" : ""}><summary>Thêm chi tiết: giá chốt, phòng ngủ, cho thuê, đầu chủ, link…</summary>
+<div class="g3">${f("deal", "Giá chốt (tỷ)", 'inputmode="decimal"')}${f("pn", "Phòng ngủ", 'inputmode="numeric"')}${f("wc", "WC", 'inputmode="numeric"')}${f("namXay", "Năm xây", 'inputmode="numeric"')}${f("thue", "Cho thuê (tr/tháng)", 'inputmode="decimal"')}${f("ngang2", "Đường trước nhà (m)", 'inputmode="decimal"')}</div>
+<div class="g2">${sel("status", "Trạng thái", STATUS)}${sel("src", "Nguồn", SRC)}${f("street", "Tên đường (để định giá)")}${f("owner", "Tên đầu chủ")}</div>
+${f("amen", "Tiện ích xung quanh", 'placeholder="Gần chợ, trường, Vinhomes…"')}
+<div class="g2">${f("fb", "Facebook đầu chủ")}${f("link", "Link tin gốc")}</div>${f("fbPost", "Link bài Facebook")}
+</details>
+<details class="more" data-sec="so" ${openSecs.has("so") || has(d, ["soTo", "soThua", "dtSo", "dtOdt", "mucDich"]) ? "open" : ""}><summary>Thông tin sổ: tờ, thửa, thổ cư… (dán chữ từ sổ)</summary>
+<p class="note">Chụp trang sổ có phần “Thửa đất”. iPhone: mở ảnh, giữ ngón tay vào chữ → <b>Chọn tất cả → Sao chép</b>. Android: <b>Google Ống kính → Văn bản → Sao chép</b>. Dán vào ô dưới. App không lưu tên, CCCD của chủ sổ.</p><textarea id="soBox" placeholder="Dán chữ trên sổ vào đây"></textarea><div class="row"><button type="button" class="btn sm" data-act="parseSo">Tự điền thông tin sổ</button><button type="button" class="btn sm ghost" data-act="soClip">Dán từ bộ nhớ</button></div><div class="note" id="soMsg"></div>
+<div class="g3">${f("soTo", "Tờ số", 'inputmode="numeric"')}${f("soThua", "Thửa số", 'inputmode="numeric"')}${f("dtSo", "DT trên sổ m²", 'inputmode="decimal"')}${f("dtOdt", "Thổ cư m²", 'inputmode="decimal"')}${f("dtSan", "DT sàn m²", 'inputmode="decimal"')}${f("soSeri", "Seri sổ")}</div>
+${f("soAddr", "Địa chỉ trên sổ")}${f("mucDich", "Mục đích sử dụng")}<div class="g2">${f("thoiHan", "Thời hạn")}${f("nguonGoc", "Nguồn gốc")}</div>
+</details>
+<details class="more" data-sec="qh" ${openSecs.has("qh") || has(d, ["quyHoach", "chucNang", "loGioi", "tangGIS", "mdGIS", "hsdGIS"]) ? "open" : ""}><summary>Quy hoạch & chỉ tiêu xây dựng (từ trang GIS)</summary>
+${f("quyHoach", "Kết quả tra quy hoạch", 'placeholder="VD: Đất ở hiện hữu, lộ giới 12m…"')}
+<div class="g3">${sel("chucNang", "Chức năng SDĐ", CHUCNANG)}${f("loGioi", "Lộ giới (m)", 'inputmode="decimal"')}${f("luiTruoc", "Lùi trước (m)", 'inputmode="decimal"')}${f("tangGIS", "Tầng cao tối đa", 'inputmode="numeric"')}${f("mdGIS", "Mật độ tối đa %", 'inputmode="decimal"')}${f("hsdGIS", "Hệ số SDĐ", 'inputmode="decimal"')}</div>
+</details>
+<details class="more" data-sec="nx" ${openSecs.has("nx") || has(d, ["surveyDate", "rateNote"]) ? "open" : ""}><summary>Nhận xét khảo sát chi tiết</summary>
+<label>Ngày khảo sát</label><input type="date" data-f="surveyDate" value="${esc(d.surveyDate)}">
+<label>Nhận xét</label><textarea data-f="rateNote" placeholder="Thực tế so với tin, điểm cộng, điểm trừ…">${esc(d.rateNote)}</textarea>
+</details>
 <div class="row" style="margin-top:16px"><button class="btn" data-act="saveL">Lưu</button><button class="btn ghost" data-act="cancelEdit">Huỷ</button>${sheet.id ? `<button class="btn ghost" data-act="delItem">Xoá căn</button>` : ""}</div>`;
 }
 function formS() {
@@ -745,7 +769,7 @@ function applySo(text) {
   if (/s[ổo]\s*h[ồo]ng|quy[ềe]n\s*s[ởo]\s*h[ữu]u\s*nh[àa]/i.test(text) && d.legal === "Khác") d.legal = "Sổ hồng riêng";
   renderSheet();
   const msg = $("#soMsg"); if (msg) msg.textContent = got.length ? "Đã điền: " + got.join(", ") + ". Anh kiểm tra lại cho đúng." : "Chưa đọc được. Anh chép phần có chữ “Thửa đất số”, “Tờ bản đồ số”.";
-  const det = document.querySelector("details.paste #soBox"); if (det) det.closest("details").open = true;
+  openSecs.add("so");
 }
 /* ---------- Ước tính xây dựng ----------
    Mật độ theo diện tích lô (Quy chế kiến trúc TP.HCM, QĐ 81/2026/QĐ-UBND, theo bảng của QCVN 01): nội suy tuyến tính.
@@ -913,6 +937,8 @@ document.addEventListener("click", async e => {
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} openSheet({ kind: "FB", id: l.id }); toast("Đã chép bài đăng"); } break; }
+    case "pick": { if (!draft) break; const k = a.dataset.k; draft[k] = draft[k] === v && k === "dir" ? "" : v; a.parentElement.querySelectorAll(".chip").forEach(b => b.classList.toggle("on", b === a && draft[k] === v)); break; }
+    case "pickFeat": { if (!draft) break; const st = new Set(draft.feats || []); st.has(v) ? st.delete(v) : st.add(v); draft.feats = [...st]; a.classList.toggle("on", st.has(v)); break; }
     case "linkFb": case "linkPhone": {
       const col = a.dataset.col, arr = col === "listings" ? L : C, o = find(arr, id); if (!o) break;
       let clip = ""; try { clip = (await navigator.clipboard.readText()).trim(); } catch (_) {}
