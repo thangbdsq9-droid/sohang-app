@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "07/12/2026 c";
+const APP_VER = "07/12/2026 d";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -540,7 +540,7 @@ function renderSheet() {
   $("#sheetBody").innerHTML = html; box.scrollTop = st;
 }
 const find = (arr, id) => arr.find(x => x.id === id);
-function photosView(ph) { return (ph || []).length ? `<div class="photos">${ph.map(p => `<a class="photo" href="${esc(photoUrl(p))}" target="_blank" rel="noopener"><img src="${esc(photoUrl(p))}" alt="" loading="lazy"></a>`).join("")}</div>` : ""; }
+function photosView(ph, hideCol) { return (ph || []).length ? `<div class="photos">${ph.map((p, i) => `<div class="photo"><a data-act="ext" href="${esc(photoUrl(p))}" target="_blank" rel="noopener"><img src="${esc(photoUrl(p))}" alt="" loading="lazy"></a>${hideCol ? `<button type="button" title="Bỏ ảnh này (VD ảnh có mặt người)" aria-label="Bỏ ảnh" data-act="hidePhoto" data-col="${hideCol}" data-i="${i}">✕</button>` : ""}</div>`).join("")}</div>${hideCol ? `<p class="note">Ảnh có mặt môi giới, người lạ: bấm ✕ để bỏ.</p>` : ""}` : ""; }
 function photosEdit(ph) {
   return `<div class="photos">${(ph || []).map((p, i) => `<div class="photo"><img src="${esc(photoUrl(p))}" alt="" data-act="coverPhoto" data-i="${i}">${i === 0 ? `<span class="cover">Ảnh bìa</span>` : ""}<button type="button" data-act="delPhoto" data-i="${i}" aria-label="Xoá ảnh">✕</button></div>`).join("")}<label class="addphoto">＋ Thêm ảnh<input type="file" accept="image/*" multiple hidden data-act="addPhotos"></label></div><div class="note" id="photoMsg">Bấm vào ảnh để chọn làm ảnh bìa.</div>`;
 }
@@ -566,7 +566,7 @@ function detailL() {
     ["Mục đích SD", l.mucDich], ["Thời hạn", l.thoiHan], ["Nguồn gốc", l.nguonGoc], ["Địa chỉ trên sổ", l.soAddr], ["Số seri sổ", l.soSeri], ["Quy hoạch", l.quyHoach], ["Chức năng SDĐ", l.chucNang], ["Lộ giới", l.loGioi ? l.loGioi + " m" : ""]].filter(f => f[1]);
   const fit = customers().filter(c => matches(c).some(x => x.id === l.id));
   return `<span class="tag st${Math.max(0, STATUS.indexOf(l.status))}">${esc(l.status)}</span><h2 style="margin-top:6px">${esc(l.addr || l.street || "Căn chưa có địa chỉ")}</h2><div class="meta">${esc(l.ward)} · ${esc(l.type)}</div>
-${photosView(l.photos)}
+${photosView(l.photos, "listings")}
 <div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${okUrl(l.link) ? `<a class="btn ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 ${buildBlock(l)}
@@ -581,7 +581,7 @@ function detailS() {
   const near = s.lat != null ? L.filter(l => l.lat != null && dist(l, s) < 600 && l.status === "Đang bán") : [];
   return `<span class="tag">${esc(s.kind)}</span><h2 style="margin-top:6px">${esc(s.name || "Điểm khảo sát")}</h2><div class="meta">${esc(s.ward)}${s.surveyDate ? " · khảo sát " + esc(fmtD(s.surveyDate)) : ""}</div>
 ${s.approx ? `<div class="warn">Vị trí gần đúng. Khi tới nơi, bấm Sửa → “Lấy GPS” để cập nhật.</div>` : ""}
-${photosView(s.photos)}
+${photosView(s.photos, "spots")}
 <div class="row" style="margin-top:12px"><button class="btn" data-act="editS">Sửa / đánh giá</button><a class="btn ghost" href="${esc(directions(s))}" target="_blank" rel="noopener">Chỉ đường</a>${s.lat != null ? `<a class="btn ghost" href="${esc(streetView(s))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(s.id)}">Xem trên bản đồ</button></div>
 <h3>Đánh giá ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? SCRIT.filter(([k]) => s.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(s.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm.</p>`}${s.rateNote ? `<p>${esc(s.rateNote)}</p>` : ""}
 ${near.length ? `<h3>Căn đang bán trong bán kính 600 m (${near.length})</h3>${near.slice(0, 10).map(lCard).join("")}` : ""}
@@ -937,6 +937,7 @@ document.addEventListener("click", async e => {
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} openSheet({ kind: "FB", id: l.id }); toast("Đã chép bài đăng"); } break; }
+    case "hidePhoto": { const col = a.dataset.col, o = find(col === "listings" ? L : S, sheet.id); if (!o) break; if (!confirm("Bỏ ảnh này khỏi căn?")) break; const i = +a.dataset.i, p = o.photos[i]; patch(col, o, { photos: o.photos.filter((_, j) => j !== i) }); if (p && p.path) store.delPhoto(p.path); renderSheet(); toast("Đã bỏ ảnh"); break; }
     case "pick": { if (!draft) break; const k = a.dataset.k; draft[k] = draft[k] === v && k === "dir" ? "" : v; a.parentElement.querySelectorAll(".chip").forEach(b => b.classList.toggle("on", b === a && draft[k] === v)); break; }
     case "pickFeat": { if (!draft) break; const st = new Set(draft.feats || []); st.has(v) ? st.delete(v) : st.add(v); draft.feats = [...st]; a.classList.toggle("on", st.has(v)); break; }
     case "linkFb": case "linkPhone": {
@@ -1031,10 +1032,13 @@ async function importJson(file) {
       if (p.url.startsWith("data:")) { const b = await (await fetch(p.url)).blob(); return store.upload(b); }
       if (p.path && p.path.startsWith("idb:")) p.path = null;
       return p; };
-    const have = new Set([...L, ...S, ...C].map(x => x.id)); let skip = 0;
-    const put = async (colName, arr) => { for (const o of arr || []) { const { id, ...d } = o; if (id && have.has(id)) { skip++; continue; } if (d.photos) d.photos = (await Promise.all(d.photos.map(fix))).filter(p => p.url || p.path); store.save(colName, id || null, d, onErr); n++; } };
+    const have = new Set([...L, ...S, ...C].map(x => x.id)); let skip = 0, fixed = 0;
+    const put = async (colName, arr) => { for (const o of arr || []) { const { id, ...d } = o;
+        if (id && have.has(id) && o.photosFix && colName === "listings") { const ex = find(L, id); if (ex) { const mine = (ex.photos || []).filter(p => p && p.path && p.path.startsWith("idb:")); const inc = (await Promise.all((d.photos || []).map(fix))).filter(p => p.url || p.path); patch("listings", ex, { photos: [...inc, ...mine], hidden: ex.hidden || [] }); fixed++; } continue; }
+        if (id && have.has(id)) { skip++; continue; }
+        delete d.photosFix; if (d.photos) d.photos = (await Promise.all(d.photos.map(fix))).filter(p => p.url || p.path); store.save(colName, id || null, d, onErr); n++; } };
     if (Array.isArray(j)) await put("listings", j); else { await put("listings", j.listings); await put("spots", j.spots); await put("contacts", j.contacts); }
-    importMsg = `Đã nhập ${n} mục mới.` + (skip ? ` Bỏ qua ${skip} mục đã có trong app (giữ nguyên đánh giá, ảnh, nhật ký của anh).` : ""); m.textContent = importMsg;
+    importMsg = `Đã nhập ${n} mục mới.` + (fixed ? ` Đã cập nhật ảnh (che mặt người) cho ${fixed} căn.` : "") + (skip ? ` Bỏ qua ${skip} mục đã có trong app (giữ nguyên đánh giá, ảnh, nhật ký của anh).` : ""); m.textContent = importMsg;
   } catch (e) { importMsg = "File không đúng định dạng: " + e.message; m.textContent = importMsg; }
 }
 async function exportJson() {
