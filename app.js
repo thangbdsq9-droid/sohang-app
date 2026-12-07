@@ -53,7 +53,28 @@ const cfg = window.SOHANG_CONFIG || {};
 let store, user = null;
 let L = [], S = [], C = [];
 let view = "map", sheet = null, draft = null;
-let F = { text: "", ward: "Tất cả", status: "Đang bán", type: "Tất cả", sort: "Mới nhất" };
+let F = { text: "", ward: "Tất cả", status: "Đang bán", type: "Tất cả", sort: "Mới nhất", price: "Tất cả", src: "Tất cả", dir: "", feats: [] };
+const PRICES = ["Tất cả", "Dưới 5 tỷ", "5–10 tỷ", "Trên 10 tỷ"];
+const SRCF = ["Tất cả", "Đại Thế Kỷ", "Chợ Tốt", "Facebook", "Khảo sát", "Khác"];
+const FEATS = ["Hẻm xe hơi tới nhà", "Mặt tiền kinh doanh", "Ô tô vào nhà", "Thang máy", "Nội thất đẹp", "Dòng tiền (cho thuê)", "Nở hậu", "Sân thượng", "Gần Vinhomes"];
+/* Đặc điểm: lấy cái anh đã tick + tự nhận ra từ mô tả tin */
+function featsOf(l) {
+  const f = new Set(l.feats || []), n = norm([l.notes, l.amen, l.addr, l.rateNote].join(" "));
+  if (l.alley === "Hẻm xe hơi" || l.alley === "Mặt tiền" || /hxh|hem xe hoi|o ?to toi nha|xe hoi toi nha/.test(n)) f.add("Hẻm xe hơi tới nhà");
+  if (l.alley === "Mặt tiền" || /mat tien kinh doanh|\bmtkd\b|kinh doanh duoc|mat tien duong/.test(n)) f.add("Mặt tiền kinh doanh");
+  if (/(o ?to|xe hoi|xe 7 cho|xe 4 cho)\s*(vao|ngu|do|dau)\s*(trong |tan )?nha|gara|garage/.test(n)) f.add("Ô tô vào nhà");
+  if (/thang may/.test(n)) f.add("Thang máy");
+  if (/noi that (dep|cao cap|xin|day du|full|go)|full noi that|tang (lai )?(toan bo |full )?noi that/.test(n)) f.add("Nội thất đẹp");
+  if (num(l.thue) || /dong tien|dang cho thue|cho thue \d|thu nhap|hop dong thue|dang thue/.test(n)) f.add("Dòng tiền (cho thuê)");
+  if (/no hau/.test(n)) f.add("Nở hậu");
+  if (/san thuong/.test(n)) f.add("Sân thượng");
+  if (/vinhome/.test(n)) f.add("Gần Vinhomes");
+  return f;
+}
+const srcGroup = l => ["Đại Thế Kỷ", "Chợ Tốt", "Facebook", "Khảo sát"].includes(l.src) ? l.src : "Khác";
+function priceIn(l, b) { if (b === "Tất cả") return true; const p = priceOf(l); if (!p) return false; return b === "Dưới 5 tỷ" ? p < 5 : b === "5–10 tỷ" ? p >= 5 && p <= 10 : p > 10; }
+const yieldOf = l => { const t = num(l.thue), p = priceOf(l); return t && p ? t * 12 / (p * 1000) * 100 : null; };
+function passAdv(l) { const fs = F.feats.length ? featsOf(l) : null; return priceIn(l, F.price) && (F.src === "Tất cả" || srcGroup(l) === F.src) && (!F.dir || l.dir === F.dir) && (!fs || F.feats.every(x => fs.has(x))); }
 let CF = { stage: "Tất cả", text: "" }, PF = { role: "Tất cả", text: "" };
 let layers = { "Nhà phố": true, "Đất nền": true, "Căn hộ": true, "Khác": true, spot: true, closed: false };
 let val = { street: "", area: "", ward: WARDS[0], type: TYPES[0], alley: ALLEYS[1] };
@@ -171,7 +192,7 @@ function pinIcon(color, square, label) {
 function mapItems() {
   const t = norm($("#mapSearch").value);
   const hit = o => !t || norm([o.addr, o.street, o.name, o.owner, o.phone, o.notes, o.ward].join(" ")).includes(t);
-  const ls = L.filter(l => l.lat != null && layers[l.type || "Khác"] !== false && (layers.closed || ["Đang bán", "Đã cọc"].includes(l.status)) && hit(l));
+  const ls = L.filter(l => l.lat != null && layers[l.type || "Khác"] !== false && (layers.closed || ["Đang bán", "Đã cọc"].includes(l.status)) && passAdv(l) && hit(l));
   const ss = layers.spot ? S.filter(s => s.lat != null && hit(s)) : [];
   return { ls, ss };
 }
@@ -265,7 +286,8 @@ function lCard(l) {
   return `<div class="card" data-act="openL" data-id="${esc(l.id)}"><div class="card-flex">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : ""}<div style="flex:1">
 <div class="top"><div><div class="addr">${esc(l.addr || l.street || "Chưa có địa chỉ")}</div><div class="meta">${esc(l.ward)} · ${esc(l.type)} · ${esc(l.area || "?")} m²${l.w ? ` · ${esc(l.w)}×${esc(l.l || "?")}` : ""}${l.floors ? ` · ${esc(l.floors)} tầng` : ""}</div></div>
 <div><div class="price">${esc(ty(priceOf(l)))}</div><div class="ppm">${u ? esc(u.toFixed(1)) + " tr/m²" : ""}</div></div></div>
-<span class="tag st${si}">${esc(l.status)}</span><span class="tag">${esc(l.legal)}</span><span class="tag">${esc(l.alley)}</span>${a ? `<span class="tag score">★ ${a.toFixed(1)}</span>` : ""}
+<span class="tag st${si}">${esc(l.status)}</span><span class="tag">${esc(l.legal)}</span><span class="tag">${esc(l.alley)}</span>${l.dir ? `<span class="tag">${esc(l.dir)}</span>` : ""}${a ? `<span class="tag score">★ ${a.toFixed(1)}</span>` : ""}<span class="tag src">${esc(l.src || "")}</span>
+${(f => f.length ? `<div>${f.map(x => `<span class="tag feat">${esc(x)}</span>`).join("")}</div>` : "")([...featsOf(l)].filter(x => x !== "Hẻm xe hơi tới nhà" || l.alley !== "Hẻm xe hơi").slice(0, 4))}${yieldOf(l) ? `<div class="meta st2" style="font-weight:600">Cho thuê ${esc(l.thue)} tr/tháng · lợi suất ${yieldOf(l).toFixed(1)}%/năm</div>` : ""}
 ${d != null ? `<div class="meta ${d < 0 ? "st2" : "st0"}" style="font-weight:600">${d < 0 ? "Rẻ hơn" : "Cao hơn"} ${Math.abs(d).toFixed(0)}% so với trung bình ${esc(l.type.toLowerCase())} ${esc(l.ward)}</div>` : ""}
 </div></div></div>`;
 }
@@ -303,7 +325,7 @@ function matches(c) {
     .sort((a, b) => b.s - a.s).map(x => x.l);
 }
 function shareText(l) {
-  return [`${l.type} ${l.area || "?"} m²${l.w ? ` (${l.w} × ${l.l || "?"})` : ""}${l.floors ? `, ${l.floors} tầng` : ""}`, `${l.addr || l.street || ""}, ${l.ward}`, `Giá: ${ty(num(l.ask))}`, `Pháp lý: ${l.legal}`, l.alley && l.alley !== "Chưa rõ" ? `Đường vào: ${l.alley}` : "", l.dir ? `Hướng: ${l.dir}` : "", l.amen ? `Tiện ích: ${l.amen}` : "", (c => c && c.tang ? `Xây được (ước tính): ${c.tang} tầng, sàn trệt ${c.foot.toFixed(0)} m², tổng sàn ≈ ${c.san.toFixed(0)} m²` : "")(buildCalc(l)), l.lat != null ? `Vị trí: https://maps.google.com/?q=${l.lat},${l.lng}` : ""].filter(Boolean).join("\n");
+  return [`${l.type} ${l.area || "?"} m²${l.w ? ` (${l.w} × ${l.l || "?"})` : ""}${l.floors ? `, ${l.floors} tầng` : ""}`, `${l.addr || l.street || ""}, ${l.ward}`, `Giá: ${ty(num(l.ask))}`, `Pháp lý: ${l.legal}`, l.alley && l.alley !== "Chưa rõ" ? `Đường vào: ${l.alley}` : "", l.dir ? `Hướng: ${l.dir}` : "", (f => f.length ? "Đặc điểm: " + f.join(", ") : "")([...featsOf(l)]), l.pn ? `${l.pn} phòng ngủ${l.wc ? ", " + l.wc + " WC" : ""}` : "", num(l.thue) ? `Đang cho thuê ${l.thue} tr/tháng${yieldOf(l) ? ` (lợi suất ${yieldOf(l).toFixed(1)}%/năm)` : ""}` : "", l.amen ? `Tiện ích: ${l.amen}` : "", (c => c && c.tang ? `Xây được (ước tính): ${c.tang} tầng, sàn trệt ${c.foot.toFixed(0)} m², tổng sàn ≈ ${c.san.toFixed(0)} m²` : "")(buildCalc(l)), l.lat != null ? `Vị trí: https://maps.google.com/?q=${l.lat},${l.lng}` : ""].filter(Boolean).join("\n");
 }
 async function share(text) {
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === "AbortError") return; }
@@ -313,8 +335,8 @@ async function share(text) {
 /* ---------- Trang Kho hàng ---------- */
 function listFiltered() {
   const t = norm(F.text);
-  let r = L.filter(l => (F.ward === "Tất cả" || l.ward === F.ward) && (F.status === "Tất cả" || l.status === F.status) && (F.type === "Tất cả" || l.type === F.type) && (!t || norm([l.addr, l.street, l.owner, l.phone, l.notes, l.amen].join(" ")).includes(t)));
-  const by = { "Mới nhất": (a, b) => (b.updated || 0) - (a.updated || 0), "Giá thấp": (a, b) => (priceOf(a) ?? 1e9) - (priceOf(b) ?? 1e9), "Giá/m² thấp": (a, b) => (unit(a) ?? 1e9) - (unit(b) ?? 1e9), "Điểm cao": (a, b) => avgRate(b.rate) - avgRate(a.rate), "Rẻ so với khu vực": (a, b) => rel(a) - rel(b) };
+  let r = L.filter(l => (F.ward === "Tất cả" || l.ward === F.ward) && (F.status === "Tất cả" || l.status === F.status) && (F.type === "Tất cả" || l.type === F.type) && passAdv(l) && (!t || norm([l.addr, l.street, l.owner, l.phone, l.notes, l.amen].join(" ")).includes(t)));
+  const by = { "Mới nhất": (a, b) => (b.updated || 0) - (a.updated || 0), "Giá thấp": (a, b) => (priceOf(a) ?? 1e9) - (priceOf(b) ?? 1e9), "Giá/m² thấp": (a, b) => (unit(a) ?? 1e9) - (unit(b) ?? 1e9), "Điểm cao": (a, b) => avgRate(b.rate) - avgRate(a.rate), "Lợi suất thuê cao": (a, b) => (yieldOf(b) ?? -1) - (yieldOf(a) ?? -1), "Rẻ so với khu vực": (a, b) => rel(a) - rel(b) };
   return r.sort(by[F.sort]);
 }
 const rel = l => { const u = unit(l), m = wardMed(l); return u && m ? (u - m) / m : 9; };
@@ -324,8 +346,17 @@ function viewList() {
   return `<div class="top" style="align-items:center"><h2>Kho hàng (${R.length})</h2><button class="btn sm" data-act="newL">+ Thêm căn</button></div>
 <details class="paste"><summary>Dán tin từ Đại Thế Kỷ / Zalo / Facebook</summary><textarea id="pasteBox" placeholder="Bấm giữ vào tin đăng → Sao chép → dán vào đây"></textarea><div class="row"><button class="btn sm" data-act="parsePaste">Tự điền thông tin</button><button class="btn sm ghost" data-act="pasteClip">Dán từ bộ nhớ</button></div></details>
 <input data-filter="text" value="${esc(F.text)}" placeholder="Tìm địa chỉ, đường, đầu chủ, SĐT…">
-${chipRow(["Tất cả", ...WARDS], F.ward, "fWard")}${chipRow(["Tất cả", ...STATUS], F.status, "fStatus")}${chipRow(["Tất cả", ...TYPES], F.type, "fType")}
-<div class="row"><span class="note">Sắp xếp</span><select data-filter="sort" style="width:auto">${opts(["Mới nhất", "Giá thấp", "Giá/m² thấp", "Điểm cao", "Rẻ so với khu vực"], F.sort)}</select></div>
+<label>Giá</label>${chipRow(PRICES, F.price, "fPrice")}
+<label>Nguồn</label>${chipRow(SRCF, F.src, "fSrc")}
+<label>Phường</label>${chipRow(["Tất cả", ...WARDS], F.ward, "fWard")}
+<details class="paste" ${F.feats.length || F.dir || F.type !== "Tất cả" || F.status !== "Đang bán" ? "open" : ""}><summary>Lọc thêm: loại, hướng, hẻm xe hơi, thang máy, nội thất, dòng tiền…${F.feats.length ? ` (${F.feats.length})` : ""}</summary>
+<label>Loại</label>${chipRow(["Tất cả", ...TYPES], F.type, "fType")}
+<label>Trạng thái</label>${chipRow(["Tất cả", ...STATUS], F.status, "fStatus")}
+<label>Hướng nhà</label>${chipRow(["Tất cả", ...DIRS.slice(1)], F.dir || "Tất cả", "fDir")}
+<label>Đặc điểm (chọn nhiều)</label><div class="chips">${FEATS.map(x => `<button class="chip ${F.feats.includes(x) ? "on" : ""}" data-act="fFeat" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+<p class="note">Đặc điểm lấy theo ô anh đã tick khi sửa căn, và app tự nhận ra từ mô tả tin (VD có chữ “thang máy”, “đang cho thuê”).</p>
+${F.feats.length || F.dir || F.price !== "Tất cả" || F.src !== "Tất cả" ? `<button class="btn sm ghost" data-act="fReset">Bỏ hết bộ lọc</button>` : ""}</details>
+<div class="row"><span class="note">Sắp xếp</span><select data-filter="sort" style="width:auto">${opts(["Mới nhất", "Giá thấp", "Giá/m² thấp", "Điểm cao", "Rẻ so với khu vực", "Lợi suất thuê cao"], F.sort)}</select></div>
 ${!L.length ? `<div class="empty"><b>Kho hàng đang trống</b>Bấm “+ Thêm căn”, hoặc vào Công cụ → Nhập dữ liệu.</div>` : R.length ? R.slice(0, 300).map(lCard).join("") : `<div class="empty"><b>Không có căn nào khớp bộ lọc</b></div>`}`;
 }
 
@@ -356,11 +387,73 @@ ${sug.length ? `<h3>Đầu chủ trong kho chưa có trong danh bạ (${sug.leng
 }
 
 /* ---------- Trang Công cụ ---------- */
-let toolTab = "val", importMsg = "";
+let toolTab = "calc", importMsg = "";
 function viewTools() {
-  const tabs = [["val", "Định giá"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
+  const tabs = [["calc", "Tính giá"], ["val", "So sánh giá"], ["fb", "Facebook"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
   return `<h2>Công cụ</h2><div class="seg">${tabs.map(([k, t]) => `<button class="${toolTab === k ? "on" : ""}" data-act="toolTab" data-v="${k}">${t}</button>`).join("")}</div>
-${toolTab === "val" ? viewVal() : toolTab === "stat" ? viewStat() : viewData()}`;
+${toolTab === "calc" ? viewCalc() : toolTab === "val" ? viewVal() : toolTab === "fb" ? viewFb() : toolTab === "stat" ? viewStat() : viewData()}`;
+}
+/* ---------- Tính giá nhà, đất (phương pháp chi phí) ----------
+   Giá = giá trị đất + giá trị nhà còn lại (+ thang máy, nội thất).
+   Đơn giá đất gợi ý lấy từ kho (đất nền cùng đường hoặc cùng phường). Đơn giá xây dựng là mức tham khảo, anh sửa theo thực tế. */
+const KETCAU = [["Nhà cấp 4", 4], ["Nhà phố BTCT – hoàn thiện cơ bản", 6.5], ["Nhà phố BTCT – hoàn thiện khá", 8], ["Nhà cao cấp / biệt thự", 11]];
+let calc = { id: "", dt: "", dgDat: "", san: "", ket: KETCAU[1][0], dgXD: "6.5", namXay: "", thangMay: false, noiThat: "", ask: "", thue: "", ward: WARDS[0], street: "", alley: ALLEYS[1] };
+function landUnit(c) {
+  const lands = L.filter(i => i.type === "Đất nền" && unit(i));
+  const sn = norm(c.street), st = lands.filter(i => sn && norm(i.street) === sn);
+  let g = st.length >= 2 ? st : lands.filter(i => i.ward === c.ward && i.alley === c.alley), basis = st.length >= 2 ? "đất nền cùng đường" : "đất nền cùng phường, cùng loại hẻm";
+  if (g.length < 2) { g = lands.filter(i => i.ward === c.ward); basis = "đất nền cùng phường"; }
+  return g.length ? { md: median(g.map(unit)), lo: quant(g.map(unit), .25), hi: quant(g.map(unit), .75), n: g.length, basis } : null;
+}
+function calcFromListing(l) {
+  const bc = buildCalc(l), fl = num(l.floors);
+  calc = { ...calc, id: l.id, dt: l.dtSo || l.area || "", san: l.dtSan || (num(l.area) && fl ? String(Math.round(num(l.area) * (bc ? bc.md / 100 : 0.9) * fl)) : ""), namXay: l.namXay || "",
+    thangMay: featsOf(l).has("Thang máy"), noiThat: featsOf(l).has("Nội thất đẹp") ? "200" : "", ask: l.ask || "", thue: l.thue || "", ward: l.ward, street: l.street || "", alley: l.alley, dgDat: "" };
+  if (l.type === "Đất nền") calc.san = "";
+  const lu = landUnit(calc); if (lu) calc.dgDat = lu.md.toFixed(1);
+}
+function viewCalc() {
+  const c = calc, dt = num(c.dt), dg = num(c.dgDat), san = num(c.san), dx = num(c.dgXD), now = new Date().getFullYear();
+  const tuoi = num(c.namXay) ? Math.max(0, now - num(c.namXay)) : null, conLai = tuoi == null ? 80 : Math.max(20, 100 - tuoi * 2);
+  const vDat = dt && dg ? dt * dg : 0, vNha = san && dx ? san * dx * conLai / 100 : 0, vTM = c.thangMay ? 450 * conLai / 100 : 0, vNT = num(c.noiThat) || 0;
+  const tot = (vDat + vNha + vTM + vNT) / 1000, ask = num(c.ask), lu = landUnit(c), l = c.id ? find(L, c.id) : null;
+  const yl = num(c.thue) && (ask || tot) ? num(c.thue) * 12 / ((ask || tot) * 1000) * 100 : null;
+  const inp = (k, t, x = "") => `<div><label>${t}</label><input data-calc="${k}" value="${esc(c[k])}" inputmode="decimal" ${x}></div>`;
+  return `<p class="note">Tính giá theo chi phí: <b>giá trị đất + giá trị căn nhà còn lại</b> (theo tuổi nhà) + thang máy, nội thất. Dùng song song với “So sánh giá” để tư vấn khách.</p>
+${l ? `<div class="note">Đang tính cho: <b>${esc(l.addr || l.street || "")}</b>, ${esc(l.ward)} · <a href="#" data-act="openL" data-id="${esc(l.id)}">mở căn</a></div>` : `<p class="note">Mẹo: mở một căn rồi bấm <b>Tính giá</b> để app điền sẵn.</p>`}
+<h3>Đất</h3><div class="g2">${inp("dt", "Diện tích đất (m²)")}${inp("dgDat", "Đơn giá đất (triệu/m²)")}<div><label>Phường</label><select data-calc="ward">${opts(WARDS, c.ward)}</select></div><div><label>Hẻm / mặt tiền</label><select data-calc="alley">${opts(ALLEYS, c.alley)}</select></div></div>
+${inp("street", "Tên đường (để gợi ý giá đất)", 'inputmode="text"')}
+${lu ? `<div class="note">Gợi ý từ kho: ${esc(lu.basis)} trung vị <b>${lu.md.toFixed(1)} tr/m²</b> (khoảng ${lu.lo.toFixed(0)}–${lu.hi.toFixed(0)}, ${lu.n} căn) <button class="btn sm ghost" data-act="useLand" data-v="${lu.md.toFixed(1)}">Dùng</button></div>` : `<div class="note">Kho chưa có đất nền ở khu này để gợi ý giá đất. Anh nhập theo giá thị trường.</div>`}
+<h3>Nhà trên đất</h3><div class="g2">${inp("san", "Tổng diện tích sàn (m²)")}<div><label>Kết cấu</label><select data-calc="ket">${opts(KETCAU.map(k => k[0]), c.ket)}</select></div>${inp("dgXD", "Đơn giá xây mới (triệu/m² sàn)")}${inp("namXay", "Năm xây", 'inputmode="numeric" placeholder="VD 2018"')}${inp("noiThat", "Nội thất để lại (triệu)")}<div><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-calc="thangMay" ${c.thangMay ? "checked" : ""}>Có thang máy</label></div></div>
+<h3>So với giá chào</h3><div class="g2">${inp("ask", "Giá chào (tỷ)")}${inp("thue", "Đang cho thuê (tr/tháng)")}</div>
+<div class="est"><div>Giá trị ước tính</div><div class="big">${tot ? esc(ty(tot)) : "—"}</div>
+<div>Đất ${esc(ty(vDat / 1000))}${vNha ? ` + nhà ${esc(ty(vNha / 1000))} (còn ${conLai}%${tuoi != null ? `, ${tuoi} năm tuổi` : ", chưa rõ năm xây"})` : ""}${vTM ? ` + thang máy ${esc(ty(vTM / 1000))}` : ""}${vNT ? ` + nội thất ${esc(ty(vNT / 1000))}` : ""}</div>
+${ask && tot ? `<div style="margin-top:6px;font-weight:700" class="${ask > tot * 1.1 ? "st0" : ask < tot * 0.95 ? "st2" : ""}">Giá chào ${esc(ty(ask))}: ${ask > tot ? "cao hơn" : "thấp hơn"} ${Math.abs((ask - tot) / tot * 100).toFixed(0)}% so với giá trị ước tính${ask > tot * 1.1 ? " → còn thương lượng được" : ask < tot * 0.95 ? " → giá tốt, nên chốt nhanh" : " → sát giá trị"}</div>` : ""}
+${dt && (ask || tot) ? `<div>Quy ra ${(((ask || tot) * 1000) / dt).toFixed(1)} tr/m² đất (đã gồm nhà)</div>` : ""}
+${yl ? `<div>Lợi suất cho thuê ${yl.toFixed(1)}%/năm · hoàn vốn khoảng ${(100 / yl).toFixed(0)} năm</div>` : ""}</div>
+<p class="note">Đơn giá xây mới là mức tham khảo (cấp 4 ≈ 4 tr/m², nhà phố BTCT ≈ 6,5–8 tr/m², cao cấp ≈ 11 tr/m²). Nhà khấu hao khoảng 2%/năm, còn tối thiểu 20%. Thang máy tính 450 triệu khi mới. Anh sửa số theo thực tế.</p>`;
+}
+function fbGroups() { try { return JSON.parse(localStorage.sohang_fb || "[]"); } catch (_) { return []; } }
+function setFbGroups(g) { try { localStorage.sohang_fb = JSON.stringify(g); } catch (_) {} }
+function fbText(l) {
+  const tag = ["#nhadatquan9", "#thuduc", "#" + norm(l.ward).replace(/[^a-z0-9]/g, ""), l.type === "Đất nền" ? "#datnen" : "#nhapho", priceOf(l) ? (priceOf(l) < 5 ? "#duoi5ty" : priceOf(l) <= 10 ? "#5den10ty" : "#tren10ty") : ""].filter(Boolean).join(" ");
+  return `🏡 BÁN ${String(l.type).toUpperCase()} ${String(l.ward).replace(" (cũ)", "").toUpperCase()} – ${ty(priceOf(l))}\n` + shareText(l).split("\n").map(x => "✅ " + x).join("\n") + "\n\n" + tag;
+}
+function viewFb() {
+  const g = fbGroups();
+  return `<p class="note">Lưu các nhóm Facebook mua bán nhà đất anh hay đăng. Khi mở một căn và bấm <b>Đăng Facebook</b>, app soạn sẵn bài, chép vào bộ nhớ và hiện danh sách nhóm để anh bấm vào dán.</p>
+${g.map((x, i) => `<div class="card" style="cursor:default"><div class="top" style="align-items:center"><div><div class="addr">${esc(x.name)}</div><div class="meta">${esc(x.url)}</div></div><div class="row"><a class="btn sm ghost" href="${esc(x.url)}" target="_blank" rel="noopener">Mở</a><button class="btn sm ghost" data-act="fbDel" data-v="${i}">Xoá</button></div></div></div>`).join("") || `<div class="empty"><b>Chưa có nhóm nào</b>Thêm link nhóm Facebook ở dưới.</div>`}
+<h3>Thêm nhóm</h3><input id="fbName" placeholder="Tên nhóm, VD: Nhà đất Quận 9 chính chủ"><input id="fbUrl" placeholder="Link nhóm: https://www.facebook.com/groups/…" style="margin-top:8px"><button class="btn" style="margin-top:8px" data-act="fbAdd">Lưu nhóm</button>
+<p class="note">Facebook không cho app khác tự đăng bài vào nhóm, nên anh bấm mở nhóm rồi dán bài (giữ ngón tay → Dán) và thêm ảnh từ máy.</p>`;
+}
+function viewFbPost() {
+  const l = find(L, sheet.id); if (!l) return null; const g = fbGroups(), txt = fbText(l);
+  return `<h2>Đăng Facebook</h2><p class="note">Bài đã được chép vào bộ nhớ. Mở nhóm hoặc trang cá nhân, bấm “Viết gì đó…”, giữ ngón tay → <b>Dán</b>, rồi thêm ảnh.</p>
+<textarea id="fbTxt" style="min-height:220px">${esc(txt)}</textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="copyTxt" data-v="${esc(txt)}">Chép lại bài</button>
+<h3>Mở để đăng</h3><div class="row"><a class="btn" href="https://www.facebook.com/" target="_blank" rel="noopener">Trang cá nhân</a>${g.map(x => `<a class="btn ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join("")}</div>
+${g.length ? "" : `<p class="note">Lưu link các nhóm hay đăng ở <b>Công cụ → Facebook</b> để lần sau bấm một cái là mở.</p>`}
+${(l.photos || []).length ? `<h3>Ảnh của căn</h3>${photosView(l.photos)}<p class="note">Bấm vào ảnh → giữ ngón tay → Lưu ảnh, rồi chọn ảnh khi đăng.</p>` : ""}
+<button class="btn ghost" style="width:100%;margin-top:10px" data-act="openL" data-id="${esc(l.id)}">← Quay lại căn</button>`;
 }
 function viewVal() {
   const a = num(val.area), sn = norm(val.street);
@@ -400,7 +493,7 @@ function closeSheet() { if (draft && draft._new) draft._new.forEach(p => store.d
 function renderSheet() {
   if (!sheet) return;
   const box = $(".sheet-in"), st = box.scrollTop;
-  const html = sheet.kind === "L" ? detailL() : sheet.kind === "S" ? detailS() : sheet.kind === "C" ? detailC() : sheet.kind === "P" ? detailP() : sheet.kind === "editL" ? formL() : sheet.kind === "editS" ? formS() : sheet.kind === "editC" ? formC() : sheet.kind === "chooser" ? chooser() : sheet.kind === "QH" ? viewQH() : "";
+  const html = sheet.kind === "L" ? detailL() : sheet.kind === "S" ? detailS() : sheet.kind === "C" ? detailC() : sheet.kind === "P" ? detailP() : sheet.kind === "editL" ? formL() : sheet.kind === "editS" ? formS() : sheet.kind === "editC" ? formC() : sheet.kind === "chooser" ? chooser() : sheet.kind === "QH" ? viewQH() : sheet.kind === "FB" ? viewFbPost() : "";
   if (html == null) { closeSheet(); return; }
   $("#sheetBody").innerHTML = html; box.scrollTop = st;
 }
@@ -425,13 +518,14 @@ ${L2.map(g => `<div class="log"><b>${esc(fmtD(g.date))} · ${esc(g.kind)}</b>${g
 function detailL() {
   const l = find(L, sheet.id); if (!l) return null;
   const u = unit(l), m = wardMed(l), a = avgRate(l.rate), owner = l.ownerId ? find(C, l.ownerId) : null;
-  const facts = [["Diện tích", l.area ? l.area + " m²" : ""], ["Kích thước", l.w ? `${l.w} × ${l.l || "?"} m` : ""], ["Số tầng", l.floors], ["Hướng", l.dir], ["Đường vào", l.alley], ["Pháp lý", l.legal], ["Giá chào", num(l.ask) ? ty(num(l.ask)) : ""], ["Giá chốt", num(l.deal) ? ty(num(l.deal)) : ""], ["Đơn giá", u ? u.toFixed(1) + " tr/m²" : ""], ["Trung bình khu vực", m ? m.toFixed(1) + " tr/m²" : ""], ["Tiện ích", l.amen], ["Nguồn", l.src],
+  const facts = [["Diện tích", l.area ? l.area + " m²" : ""], ["Kích thước", l.w ? `${l.w} × ${l.l || "?"} m` : ""], ["Số tầng", l.floors], ["Hướng", l.dir], ["Đường vào", l.alley], ["Pháp lý", l.legal], ["Giá chào", num(l.ask) ? ty(num(l.ask)) : ""], ["Giá chốt", num(l.deal) ? ty(num(l.deal)) : ""], ["Đơn giá", u ? u.toFixed(1) + " tr/m²" : ""], ["Trung bình khu vực", m ? m.toFixed(1) + " tr/m²" : ""], ["Tiện ích", l.amen], ["Nguồn", l.src], ["Đặc điểm", [...featsOf(l)].join(", ")], ["Phòng ngủ / WC", l.pn || l.wc ? `${l.pn || "?"} PN · ${l.wc || "?"} WC` : ""], ["Năm xây", l.namXay], ["Đường trước nhà", l.ngang2 ? l.ngang2 + " m" : ""],
+    ["Cho thuê", num(l.thue) ? `${l.thue} tr/tháng${yieldOf(l) ? ` (lợi suất ${yieldOf(l).toFixed(1)}%/năm)` : ""}` : ""],
     ["Tờ / thửa", l.soTo || l.soThua ? `Tờ ${l.soTo || "?"}, thửa ${l.soThua || "?"}` : ""], ["DT trên sổ", l.dtSo ? l.dtSo + " m²" : ""], ["Đất ở (thổ cư)", l.dtOdt ? l.dtOdt + " m²" : ""], ["DT sàn XD", l.dtSan ? l.dtSan + " m²" : ""],
     ["Mục đích SD", l.mucDich], ["Thời hạn", l.thoiHan], ["Nguồn gốc", l.nguonGoc], ["Địa chỉ trên sổ", l.soAddr], ["Số seri sổ", l.soSeri], ["Quy hoạch", l.quyHoach], ["Chức năng SDĐ", l.chucNang], ["Lộ giới", l.loGioi ? l.loGioi + " m" : ""]].filter(f => f[1]);
   const fit = customers().filter(c => matches(c).some(x => x.id === l.id));
   return `<span class="tag st${Math.max(0, STATUS.indexOf(l.status))}">${esc(l.status)}</span><h2 style="margin-top:6px">${esc(l.addr || l.street || "Căn chưa có địa chỉ")}</h2><div class="meta">${esc(l.ward)} · ${esc(l.type)}</div>
 ${photosView(l.photos)}
-<div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button></div>
+<div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${okUrl(l.link) ? `<a class="btn ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 ${buildBlock(l)}
 <h3>Đầu chủ</h3><div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l)}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
@@ -497,6 +591,8 @@ ${f("addr", "Địa chỉ / mô tả vị trí", 'placeholder="Số nhà, hẻm,
 <div class="g3">${sel("type", "Loại", TYPES)}${f("area", "Diện tích m²", 'inputmode="decimal"')}${f("floors", "Số tầng", 'inputmode="decimal"')}${f("w", "Ngang (m)", 'inputmode="decimal"')}${f("l", "Dài (m)", 'inputmode="decimal"')}${sel("dir", "Hướng", DIRS)}</div>
 <div class="g2">${sel("alley", "Hẻm / mặt tiền", ALLEYS)}${sel("legal", "Pháp lý", LEGAL)}${f("ask", "Giá chào (tỷ)", 'inputmode="decimal"')}${f("deal", "Giá chốt (tỷ)", 'inputmode="decimal"')}${sel("status", "Trạng thái", STATUS)}${sel("src", "Nguồn", SRC)}</div>
 ${f("amen", "Tiện ích chính xung quanh", 'placeholder="Gần chợ, trường, Vinhomes Grand Park…"')}
+<h3>Đặc điểm nổi bật</h3><div class="checks">${FEATS.map(x => `<label><input type="checkbox" data-feat="${esc(x)}" ${(d.feats || []).includes(x) ? "checked" : ""}>${esc(x)}</label>`).join("")}</div>
+<div class="g3">${f("pn", "Phòng ngủ", 'inputmode="numeric"')}${f("wc", "WC", 'inputmode="numeric"')}${f("namXay", "Năm xây", 'inputmode="numeric" placeholder="VD 2018"')}${f("thue", "Đang cho thuê (tr/tháng)", 'inputmode="decimal"')}${f("ngang2", "Đường trước nhà rộng (m)", 'inputmode="decimal"')}${f("fbPost", "Link bài Facebook")}</div>
 <h3>Thông tin sổ (thửa đất)</h3>
 <details class="paste"><summary>Dán chữ từ ảnh sổ (tự điền tờ, thửa, diện tích…)</summary><p class="note">Chụp trang sổ có phần "Thửa đất". iPhone: mở ảnh, bấm giữ vào chữ, <b>Chọn tất cả → Sao chép</b>. Android: mở ảnh bằng <b>Google Ống kính → Văn bản → Sao chép</b>. Rồi dán vào ô dưới. App không lưu tên, CCCD của chủ sổ.</p><textarea id="soBox" placeholder="Dán chữ trên sổ vào đây"></textarea><div class="row"><button type="button" class="btn sm" data-act="parseSo">Tự điền thông tin sổ</button><button type="button" class="btn sm ghost" data-act="soClip">Dán từ bộ nhớ</button></div><div class="note" id="soMsg"></div></details>
 <div class="g3">${f("soTo", "Tờ bản đồ số", 'inputmode="numeric"')}${f("soThua", "Thửa đất số", 'inputmode="numeric"')}${f("dtSo", "DT trên sổ m²", 'inputmode="decimal"')}${f("dtOdt", "Đất ở (thổ cư) m²", 'inputmode="decimal"')}${f("dtSan", "DT sàn XD m²", 'inputmode="decimal"')}${f("soSeri", "Số seri sổ")}</div>
@@ -564,6 +660,11 @@ function parsePost(raw) {
   d.amen = am.map(k => k[0].toUpperCase() + k.slice(1)).join(", ");
   d.src = /daitheky|dai the ky/.test(n) ? "Đại Thế Kỷ" : /zalo/.test(n) ? "Zalo" : /facebook|fb\.com/.test(n) ? "Facebook" : /chotot|cho tot/.test(n) ? "Chợ Tốt" : "Đại Thế Kỷ";
   d.ownerType = /chinh chu|cc ban|chu nha/.test(n) ? "Chính chủ" : "Chưa rõ";
+  if ((m = n.match(/(\d+)\s*(?:pn|phong ngu)/))) d.pn = m[1];
+  if ((m = n.match(/(\d+)\s*(?:wc|toilet|ve sinh)/))) d.wc = m[1];
+  if ((m = n.match(/(?:cho thue|thu nhap|dong tien|hd thue|hop dong thue)[^\d]{0,25}(\d+(?:[.,]\d+)?)\s*(?:tr|trieu)/))) d.thue = String(dec(m[1]));
+  if (/facebook\.com|fb\.com/.test(n) && d.fb && /\/(posts|groups|permalink|share)\//.test(d.fb)) { d.fbPost = d.fb; d.fb = ""; }
+  d.feats = [...featsOf({ ...d, notes: t })];
   d.notes = t.trim().slice(0, 3000);
   return d;
 }
@@ -750,6 +851,11 @@ document.addEventListener("click", async e => {
   switch (act) {
     case "nav": go(v); break;
     case "layer": layers[v] = !layers[v]; renderLayers(); drawMarkers(); break;
+    case "fPrice": F.price = v; renderView(); drawMarkers(true); break;
+    case "fSrc": F.src = v; renderView(); drawMarkers(true); break;
+    case "fDir": F.dir = v === "Tất cả" ? "" : v; renderView(); drawMarkers(true); break;
+    case "fFeat": F.feats = F.feats.includes(v) ? F.feats.filter(x => x !== v) : [...F.feats, v]; renderView(); drawMarkers(true); break;
+    case "fReset": F = { ...F, price: "Tất cả", src: "Tất cả", dir: "", feats: [] }; renderView(); drawMarkers(true); break;
     case "fWard": F.ward = v; renderView(); break; case "fStatus": F.status = v; renderView(); break; case "fType": F.type = v; renderView(); break;
     case "fStage": CF.stage = v; renderView(); break; case "fRole": PF.role = v; renderView(); break;
     case "toolTab": toolTab = v; renderView(); break;
@@ -761,6 +867,11 @@ document.addEventListener("click", async e => {
     case "parseSo": { const v = ($("#soBox") || {}).value || ""; if (!v.trim()) { toast("Anh dán chữ trên sổ vào ô trước"); break; } applySo(v); break; }
     case "soClip": try { const v = await navigator.clipboard.readText(); if (v) applySo(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "quyHoach": openSheet({ kind: "QH", id: sheet.id }); break;
+    case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
+    case "useLand": calc.dgDat = v; renderView(); break;
+    case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} openSheet({ kind: "FB", id: l.id }); toast("Đã chép bài đăng"); } break; }
+    case "fbAdd": { const n = $("#fbName").value.trim(), u = $("#fbUrl").value.trim(); if (!okUrl(u) || !/facebook\.com|fb\.com/.test(u)) { toast("Anh dán link nhóm Facebook (bắt đầu bằng https://)"); break; } setFbGroups([...fbGroups(), { name: n || "Nhóm Facebook", url: u }]); renderView(); toast("Đã lưu nhóm"); break; }
+    case "fbDel": { const g = fbGroups(); g.splice(+v, 1); setFbGroups(g); renderView(); break; }
     case "copyTxt": try { await navigator.clipboard.writeText(a.dataset.v); toast("Đã chép: " + a.dataset.v); } catch (_) { toast("Không chép được, anh bấm giữ để copy"); } break;
     case "parsePaste": { const v = $("#pasteBox").value.trim(); if (!v) { toast("Anh dán nội dung tin vào ô trước"); break; } openParsed(v); $("#pasteBox").value = ""; break; }
     case "pasteClip": try { const v = await navigator.clipboard.readText(); if (v) openParsed(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
@@ -800,9 +911,11 @@ document.addEventListener("click", async e => {
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.dataset.f && draft) { draft[t.dataset.f] = t.value; if (t.dataset.f === "w" || t.dataset.f === "l") { const w = num(draft.w), l = num(draft.l), ar = document.querySelector('[data-f="area"]'); if (w && l && ar && !ar.value) { draft.area = String(+(w * l).toFixed(1)); } } return; }
+  if (t.dataset.feat && draft) { const st = new Set(draft.feats || []); t.checked ? st.add(t.dataset.feat) : st.delete(t.dataset.feat); draft.feats = [...st]; return; }
   if (t.dataset.fw && draft) { const s = new Set(draft.needWards || []); t.checked ? s.add(t.dataset.fw) : s.delete(t.dataset.fw); draft.needWards = [...s]; return; }
   if (t.dataset.act === "pasteLoc" && draft) { const p = parseLoc(t.value); const m = $("#locMsg"); if (p) { draft.lat = p.lat; draft.lng = p.lng; draft.approx = false; m.textContent = `Đã ghim: ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`; } else if (t.value) m.textContent = "Chưa đọc được tọa độ. Dán dạng 10.8123, 106.7712."; return; }
   if (t.dataset.filter) { const k = t.dataset.filter, pos = t.selectionStart; if (k === "text") F.text = t.value; else if (k === "sort") F.sort = t.value; else if (k === "ctext") CF.text = t.value; else if (k === "ptext") PF.text = t.value; renderView(); const n = document.querySelector(`[data-filter="${k}"]`); if (n && n.tagName === "INPUT") { n.focus(); n.setSelectionRange(pos, pos); } return; }
+  if (t.dataset.calc) { const k = t.dataset.calc; calc[k] = t.type === "checkbox" ? t.checked : t.value; if (k === "ket") { calc.dgXD = String(KETCAU.find(x => x[0] === t.value)[1]); } if (k !== "dt" || true) { const pos = t.selectionStart; renderView(); const n2 = document.querySelector(`[data-calc="${k}"]`); if (n2 && n2.tagName === "INPUT" && n2.type !== "checkbox") { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (_) {} } } return; }
   if (t.dataset.val) { val[t.dataset.val] = t.value; const k = t.dataset.val, pos = t.selectionStart; renderView(); const n = document.querySelector(`[data-val="${k}"]`); if (n) { n.focus(); if (n.tagName === "INPUT") n.setSelectionRange(pos, pos); } return; }
   if (t.id === "mapSearch") { clearTimeout(drawMarkers._t); drawMarkers._t = setTimeout(() => drawMarkers(), 250); }
 });

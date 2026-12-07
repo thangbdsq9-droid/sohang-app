@@ -62,5 +62,8 @@ Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công c�
 | Khách hàng | Nhập nhu cầu của khách (phường, loại, ngân sách, diện tích). App tự lọc căn phù hợp, xếp theo điểm khảo sát và mức rẻ so với khu vực. Bấm **Gửi Zalo** để gửi thông tin căn cho khách, bấm **Đã dẫn xem** để ghi lại lần dẫn. |
 | Theo dõi khách | Mỗi khách có giai đoạn (Mới → Tư vấn → Dẫn xem → Thương lượng → Cọc → Chốt) và ngày hẹn liên hệ lại. Đến ngày hẹn, app nhắc ở đầu trang. |
 | Lấy tin Đại Thế Kỷ | **Android:** trong app Đại Thế Kỷ (hoặc Zalo, Facebook), bấm **Chia sẻ** tin và chọn **Sổ Hàng Q9**. App tự điền giá, diện tích, kích thước, số tầng, pháp lý, hẻm, hướng, SĐT, phường, tiện ích. **iPhone hoặc máy tính:** sao chép nội dung tin, vào **Kho hàng → Dán tin…**, rồi bấm **Tự điền thông tin**. Anh kiểm tra lại, ghim vị trí, thêm ảnh rồi bấm Lưu. |
-| Định giá | Vào **Công cụ → Định giá**. App so sánh đơn giá/m² các căn cùng đường hoặc cùng phường và cùng loại hẻm, rồi đưa ra khoảng giá. |
+| Lọc hàng | Ở **Kho hàng**: lọc theo giá (dưới 5 tỷ, 5–10 tỷ, trên 10 tỷ), nguồn (Đại Thế Kỷ, Chợ Tốt, Facebook…), phường. Bấm **Lọc thêm** để lọc loại, hướng, hẻm xe hơi, ô tô vào nhà, thang máy, nội thất đẹp, dòng tiền. Bản đồ lọc theo cùng điều kiện. |
+| Tính giá | Mở căn, bấm **Tính giá**: giá trị đất + nhà còn lại theo tuổi + thang máy, nội thất; so với giá chào và tính lợi suất cho thuê. |
+| Facebook | Lưu link nhóm ở **Công cụ → Facebook**. Mở căn, bấm **Đăng Facebook**: app soạn bài, chép sẵn, bấm mở nhóm rồi dán. |
+| So sánh giá | Vào **Công cụ → Định giá**. App so sánh đơn giá/m² các căn cùng đường hoặc cùng phường và cùng loại hẻm, rồi đưa ra khoảng giá. |
 | Xuất dữ liệu | Xuất Excel (CSV), xuất Google My Maps (KML), hoặc sao lưu (JSON). |
