@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "07/12/2026";
+const APP_VER = "07/12/2026 b";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -303,21 +303,26 @@ function endPick() { $("#pickUI").hidden = true; $(".map-fabs").hidden = false; 
 
 /* ---------- Thẻ hiển thị ---------- */
 function wardMed(l) { return median(L.filter(x => x.id !== l.id && x.ward === l.ward && x.type === l.type).map(unit).filter(Boolean)); }
-function contactBtns(o) {
+function contactBtns(o, col) {
   const p = phoneN(o.phone), cb = p.length > 8 ? C.find(c => phoneN(c.phone) === p) : null;
   const fb = okUrl(o.fb) ? o.fb : (cb && okUrl(cb.fb) ? cb.fb : "");
   let h = "";
-  if (p.length > 8) h += `<a class="btn sm" href="tel:${esc(p)}">Gọi ${esc(p)}</a><a class="btn sm ghost" href="https://zalo.me/${esc(p)}" target="_blank" rel="noopener">Zalo</a>`;
-  if (fb) h += `<a class="btn sm ghost" href="${esc(fb)}" target="_blank" rel="noopener">Facebook</a>`;
+  if (p.length > 8) h += `<a class="btn sm" data-act="ext" href="tel:${esc(p)}">Gọi ${esc(p)}</a><a class="btn sm zalo" data-act="ext" href="https://zalo.me/${esc(p)}" target="_blank" rel="noopener">Zalo</a>`;
+  else if (col) h += `<button class="btn sm ghost" data-act="linkPhone" data-col="${col}" data-id="${esc(o.id)}">＋ Gắn SĐT / Zalo</button>`;
+  if (fb) h += `<a class="btn sm fb" data-act="ext" href="${esc(fb)}" target="_blank" rel="noopener">Facebook</a>`;
+  else if (col) h += `<button class="btn sm ghost" data-act="linkFb" data-col="${col}" data-id="${esc(o.id)}">＋ Gắn Facebook</button>`;
   return h;
 }
+/* Thông tin liên hệ của anh: tự gắn cuối tin gửi khách / bài Facebook */
+function me() { try { return JSON.parse(localStorage.sohang_me || "{}"); } catch (_) { return {}; } }
+function meLine() { const m = me(), p = phoneN(m.phone); return m.name || p || m.fb ? `Liên hệ: ${[m.name, p ? p + " (Zalo: https://zalo.me/" + p + ")" : "", okUrl(m.fb) ? "Facebook: " + m.fb : ""].filter(Boolean).join(" · ")}` : ""; }
 function lCard(l) {
   const u = unit(l), m = wardMed(l), d = u && m ? (u - m) / m * 100 : null, si = Math.max(0, STATUS.indexOf(l.status)), a = avgRate(l.rate), ph = photoUrl((l.photos || [])[0]);
   return `<div class="card" data-act="openL" data-id="${esc(l.id)}"><div class="card-flex">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : ""}<div style="flex:1">
 <div class="top"><div><div class="addr">${esc(l.addr || l.street || "Chưa có địa chỉ")}</div><div class="meta">${esc(l.ward)} · ${esc(l.type)} · ${esc(l.area || "?")} m²${l.w ? ` · ${esc(l.w)}×${esc(l.l || "?")}` : ""}${l.floors ? ` · ${esc(l.floors)} tầng` : ""}</div></div>
 <div><div class="price">${esc(ty(priceOf(l)))}</div><div class="ppm">${u ? esc(u.toFixed(1)) + " tr/m²" : ""}</div></div></div>
 <span class="tag st${si}">${esc(l.status)}</span><span class="tag">${esc(l.legal)}</span><span class="tag">${esc(l.alley)}</span>${l.dir ? `<span class="tag">${esc(l.dir)}</span>` : ""}${a ? `<span class="tag score">★ ${a.toFixed(1)}</span>` : ""}<span class="tag src">${esc(l.src || "")}</span>${(g => `<span class="tag ${g.label === "Có thể chủ nhà" ? "own" : g.label === "Môi giới" ? "mg" : ""}">${esc(g.label)}</span>`)(posterOf(l))}
-${(f => f.length ? `<div>${f.map(x => `<span class="tag feat">${esc(x)}</span>`).join("")}</div>` : "")([...featsOf(l)].filter(x => x !== "Hẻm xe hơi tới nhà" || l.alley !== "Hẻm xe hơi").slice(0, 4))}${yieldOf(l) ? `<div class="meta st2" style="font-weight:600">Cho thuê ${esc(l.thue)} tr/tháng · lợi suất ${yieldOf(l).toFixed(1)}%/năm</div>` : ""}
+${(f => f.length ? `<div>${f.map(x => `<span class="tag feat">${esc(x)}</span>`).join("")}</div>` : "")([...featsOf(l)].filter(x => x !== "Hẻm xe hơi tới nhà" || l.alley !== "Hẻm xe hơi").slice(0, 4))}${(h => h ? `<div class="contact mini">${h}</div>` : "")(contactBtns(l))}${yieldOf(l) ? `<div class="meta st2" style="font-weight:600">Cho thuê ${esc(l.thue)} tr/tháng · lợi suất ${yieldOf(l).toFixed(1)}%/năm</div>` : ""}
 ${d != null ? `<div class="meta ${d < 0 ? "st2" : "st0"}" style="font-weight:600">${d < 0 ? "Rẻ hơn" : "Cao hơn"} ${Math.abs(d).toFixed(0)}% so với trung bình ${esc(l.type.toLowerCase())} ${esc(l.ward)}</div>` : ""}
 </div></div></div>`;
 }
@@ -355,7 +360,7 @@ function matches(c) {
     .sort((a, b) => b.s - a.s).map(x => x.l);
 }
 function shareText(l) {
-  return [`${l.type} ${l.area || "?"} m²${l.w ? ` (${l.w} × ${l.l || "?"})` : ""}${l.floors ? `, ${l.floors} tầng` : ""}`, `${l.addr || l.street || ""}, ${l.ward}`, `Giá: ${ty(num(l.ask))}`, `Pháp lý: ${l.legal}`, l.alley && l.alley !== "Chưa rõ" ? `Đường vào: ${l.alley}` : "", l.dir ? `Hướng: ${l.dir}` : "", (f => f.length ? "Đặc điểm: " + f.join(", ") : "")([...featsOf(l)]), l.pn ? `${l.pn} phòng ngủ${l.wc ? ", " + l.wc + " WC" : ""}` : "", num(l.thue) ? `Đang cho thuê ${l.thue} tr/tháng${yieldOf(l) ? ` (lợi suất ${yieldOf(l).toFixed(1)}%/năm)` : ""}` : "", l.amen ? `Tiện ích: ${l.amen}` : "", (c => c && c.tang ? `Xây được (ước tính): ${c.tang} tầng, sàn trệt ${c.foot.toFixed(0)} m², tổng sàn ≈ ${c.san.toFixed(0)} m²` : "")(buildCalc(l)), l.lat != null ? `Vị trí: https://maps.google.com/?q=${l.lat},${l.lng}` : ""].filter(Boolean).join("\n");
+  return [`${l.type} ${l.area || "?"} m²${l.w ? ` (${l.w} × ${l.l || "?"})` : ""}${l.floors ? `, ${l.floors} tầng` : ""}`, `${l.addr || l.street || ""}, ${l.ward}`, `Giá: ${ty(num(l.ask))}`, `Pháp lý: ${l.legal}`, l.alley && l.alley !== "Chưa rõ" ? `Đường vào: ${l.alley}` : "", l.dir ? `Hướng: ${l.dir}` : "", (f => f.length ? "Đặc điểm: " + f.join(", ") : "")([...featsOf(l)]), l.pn ? `${l.pn} phòng ngủ${l.wc ? ", " + l.wc + " WC" : ""}` : "", num(l.thue) ? `Đang cho thuê ${l.thue} tr/tháng${yieldOf(l) ? ` (lợi suất ${yieldOf(l).toFixed(1)}%/năm)` : ""}` : "", l.amen ? `Tiện ích: ${l.amen}` : "", (c => c && c.tang ? `Xây được (ước tính): ${c.tang} tầng, sàn trệt ${c.foot.toFixed(0)} m², tổng sàn ≈ ${c.san.toFixed(0)} m²` : "")(buildCalc(l)), l.lat != null ? `Vị trí: https://maps.google.com/?q=${l.lat},${l.lng}` : "", meLine()].filter(Boolean).join("\n");
 }
 async function share(text) {
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === "AbortError") return; }
@@ -420,7 +425,7 @@ ${sug.length ? `<h3>Đầu chủ trong kho chưa có trong danh bạ (${sug.leng
 /* ---------- Trang Công cụ ---------- */
 let toolTab = "calc", importMsg = "";
 function viewTools() {
-  const tabs = [["calc", "Tính giá"], ["val", "So sánh giá"], ["fb", "Facebook"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
+  const tabs = [["calc", "Tính giá"], ["val", "So sánh giá"], ["fb", "Zalo & Facebook"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
   return `<h2>Công cụ</h2><div class="seg">${tabs.map(([k, t]) => `<button class="${toolTab === k ? "on" : ""}" data-act="toolTab" data-v="${k}">${t}</button>`).join("")}</div>
 ${toolTab === "calc" ? viewCalc() : toolTab === "val" ? viewVal() : toolTab === "fb" ? viewFb() : toolTab === "stat" ? viewStat() : viewData()}`;
 }
@@ -472,7 +477,12 @@ function fbText(l) {
 }
 function viewFb() {
   const g = fbGroups();
-  return `<p class="note">Lưu các nhóm Facebook mua bán nhà đất anh hay đăng. Khi mở một căn và bấm <b>Đăng Facebook</b>, app soạn sẵn bài, chép vào bộ nhớ và hiện danh sách nhóm để anh bấm vào dán.</p>
+  const m = me();
+  return `<h3>Zalo, Facebook của anh</h3><p class="note">Lưu một lần. Mỗi khi bấm <b>Gửi khách</b> hay <b>Đăng Facebook</b>, cuối tin tự có dòng liên hệ kèm link Zalo và Facebook của anh để khách bấm vào là nhắn được ngay.</p>
+<div class="g2"><div><label>Tên hiển thị</label><input id="meName" value="${esc(m.name || "")}" placeholder="VD: Thắng BĐS Quận 9"></div><div><label>SĐT / Zalo</label><input id="mePhone" value="${esc(m.phone || "")}" inputmode="tel"></div></div>
+<label>Link Facebook của anh</label><input id="meFb" value="${esc(m.fb || "")}" placeholder="https://www.facebook.com/…"><button class="btn" style="margin-top:8px" data-act="meSave">Lưu</button>
+${meLine() ? `<p class="note">Dòng sẽ gắn: ${esc(meLine())}</p>` : ""}
+<h3>Nhóm Facebook hay đăng</h3><p class="note">Lưu các nhóm Facebook mua bán nhà đất anh hay đăng. Khi mở một căn và bấm <b>Đăng Facebook</b>, app soạn sẵn bài, chép vào bộ nhớ và hiện danh sách nhóm để anh bấm vào dán.</p>
 ${g.map((x, i) => `<div class="card" style="cursor:default"><div class="top" style="align-items:center"><div><div class="addr">${esc(x.name)}</div><div class="meta">${esc(x.url)}</div></div><div class="row"><a class="btn sm ghost" href="${esc(x.url)}" target="_blank" rel="noopener">Mở</a><button class="btn sm ghost" data-act="fbDel" data-v="${i}">Xoá</button></div></div></div>`).join("") || `<div class="empty"><b>Chưa có nhóm nào</b>Thêm link nhóm Facebook ở dưới.</div>`}
 <h3>Thêm nhóm</h3><input id="fbName" placeholder="Tên nhóm, VD: Nhà đất Quận 9 chính chủ"><input id="fbUrl" placeholder="Link nhóm: https://www.facebook.com/groups/…" style="margin-top:8px"><button class="btn" style="margin-top:8px" data-act="fbAdd">Lưu nhóm</button>
 <p class="note">Facebook không cho app khác tự đăng bài vào nhóm, nên anh bấm mở nhóm rồi dán bài (giữ ngón tay → Dán) và thêm ảnh từ máy.</p>`;
@@ -560,7 +570,7 @@ ${photosView(l.photos)}
 <div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${okUrl(l.link) ? `<a class="btn ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 ${buildBlock(l)}
-<h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l)}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
+<h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
 ${fit.length ? `<h3>Khách đang tìm căn như này (${fit.length})</h3>${fit.map(c => `<div class="card" data-act="openC" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><div class="meta">${needText(c)}</div></div>`).join("")}` : ""}
 ${l.notes ? `<h3>Ghi chú</h3><p style="white-space:pre-wrap">${esc(l.notes)}</p>` : ""}
@@ -581,7 +591,7 @@ function dist(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat
 function detailC() {
   const c = find(C, sheet.id); if (!c) return null; const M = matches(c), sent = new Set(c.sent || []);
   return `<span class="tag">${esc(c.stage || "Mới")}</span><h2 style="margin-top:6px">${esc(c.name || "Khách hàng")}</h2><div class="meta">${needText(c)}</div>
-<div class="contact">${contactBtns(c)}<button class="btn sm ghost" data-act="editC">Sửa</button></div>
+<div class="contact">${contactBtns(c, "contacts")}<button class="btn sm ghost" data-act="editC">Sửa</button></div>
 <label>Giai đoạn</label><div class="chips">${STAGES.map(s => `<button class="chip ${(c.stage || "Mới") === s ? "on" : ""}" data-act="setStage" data-v="${esc(s)}">${esc(s)}</button>`).join("")}</div>
 <label>Hẹn liên hệ lại</label><input type="date" value="${esc(c.nextDate || "")}" data-act="setNext">
 ${c.notes ? `<p style="white-space:pre-wrap">${esc(c.notes)}</p>` : ""}
@@ -592,7 +602,7 @@ ${logsView(c.logs, "C")}`;
 function detailP() {
   const c = find(C, sheet.id); if (!c) return null; const own = ownedBy(c);
   return `<span class="tag">${esc(c.role)}</span><h2 style="margin-top:6px">${esc(c.name || "Chưa có tên")}</h2><div class="meta">${esc(c.area || "")}</div>
-<div class="contact">${contactBtns(c)}<button class="btn sm ghost" data-act="editC">Sửa</button></div>
+<div class="contact">${contactBtns(c, "contacts")}<button class="btn sm ghost" data-act="editC">Sửa</button></div>
 ${c.notes ? `<p style="white-space:pre-wrap">${esc(c.notes)}</p>` : ""}
 <h3>Căn của người này (${own.length})</h3>${own.map(lCard).join("") || `<p class="note">Chưa có căn nào gắn với số điện thoại này.</p>`}
 ${logsView(c.logs, "C")}`;
@@ -903,6 +913,24 @@ document.addEventListener("click", async e => {
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} openSheet({ kind: "FB", id: l.id }); toast("Đã chép bài đăng"); } break; }
+    case "linkFb": case "linkPhone": {
+      const col = a.dataset.col, arr = col === "listings" ? L : C, o = find(arr, id); if (!o) break;
+      let clip = ""; try { clip = (await navigator.clipboard.readText()).trim(); } catch (_) {}
+      if (act === "linkFb") {
+        const u0 = /^https:\/\/(www\.|m\.|web\.)?(facebook|fb)\.com\//.test(clip) ? clip : "";
+        const u = (prompt("Dán link Facebook của người này (mở Facebook → trang cá nhân → ⋯ → Sao chép liên kết):", u0) || "").trim();
+        if (!u) break; if (!/^https:\/\/(www\.|m\.|web\.)?(facebook|fb)\.com\//.test(u)) { toast("Link chưa đúng, cần bắt đầu bằng https://facebook.com/…"); break; }
+        patch(col, o, { fb: u }); const p = phoneN(o.phone), c = col === "listings" && p.length > 8 ? C.find(x => phoneN(x.phone) === p) : null; if (c && !c.fb) patch("contacts", c, { fb: u });
+        toast("Đã gắn Facebook");
+      } else {
+        const p0 = phoneN(clip).length >= 9 && phoneN(clip).length <= 11 ? phoneN(clip) : "";
+        const v2 = phoneN(prompt("Nhập số điện thoại (dùng cho Gọi và Zalo):", p0) || "");
+        if (!v2) break; if (v2.length < 9 || v2.length > 11) { toast("Số điện thoại chưa đúng"); break; }
+        patch(col, o, { phone: v2 }); toast("Đã gắn SĐT, bấm Zalo để nhắn");
+      }
+      renderSheet(); renderView(); break;
+    }
+    case "meSave": { try { localStorage.sohang_me = JSON.stringify({ name: $("#meName").value.trim(), phone: $("#mePhone").value.trim(), fb: $("#meFb").value.trim() }); } catch (_) {} toast("Đã lưu, tin gửi khách và bài Facebook sẽ có dòng liên hệ của anh"); renderView(); break; }
     case "appReload": { try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (_) {} location.reload(); break; }
     case "fbAdd": { const n = $("#fbName").value.trim(), u = $("#fbUrl").value.trim(); if (!okUrl(u) || !/facebook\.com|fb\.com/.test(u)) { toast("Anh dán link nhóm Facebook (bắt đầu bằng https://)"); break; } setFbGroups([...fbGroups(), { name: n || "Nhóm Facebook", url: u }]); renderView(); toast("Đã lưu nhóm"); break; }
     case "fbDel": { const g = fbGroups(); g.splice(+v, 1); setFbGroups(g); renderView(); break; }

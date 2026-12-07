@@ -104,3 +104,5 @@ th{color:var(--mute);font-weight:500}
 @media (prefers-color-scheme:dark){.tag.feat{background:#1e3a29;color:#9fdcb4}}
 .tag.own{background:#e3f1ff;color:#0b5394;font-weight:700}.tag.mg{background:#f3eded;color:#7a5b5b}
 @media (prefers-color-scheme:dark){.tag.own{background:#123049;color:#9cc9f5}.tag.mg{background:#3a2f2f;color:#d6bcbc}}
+.btn.zalo{background:#0068ff;color:#fff;border-color:#0068ff}.btn.fb{background:#1877f2;color:#fff;border-color:#1877f2}
+.contact.mini{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.contact.mini .btn{padding:5px 10px;font-size:13px}
