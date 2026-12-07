@@ -7,6 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
+const APP_VER = "07/12/2026";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -53,7 +54,7 @@ const cfg = window.SOHANG_CONFIG || {};
 let store, user = null;
 let L = [], S = [], C = [];
 let view = "map", sheet = null, draft = null;
-let F = { text: "", ward: "Tất cả", status: "Đang bán", type: "Tất cả", sort: "Mới nhất", price: "Tất cả", src: "Tất cả", dir: "", feats: [] };
+let F = { text: "", ward: "Tất cả", status: "Đang bán", type: "Tất cả", sort: "Mới nhất", price: "Tất cả", src: "Tất cả", dir: "", feats: [], poster: "Tất cả" };
 const PRICES = ["Tất cả", "Dưới 5 tỷ", "5–10 tỷ", "Trên 10 tỷ"];
 const SRCF = ["Tất cả", "Đại Thế Kỷ", "Chợ Tốt", "Facebook", "Khảo sát", "Khác"];
 const FEATS = ["Hẻm xe hơi tới nhà", "Mặt tiền kinh doanh", "Ô tô vào nhà", "Thang máy", "Nội thất đẹp", "Dòng tiền (cho thuê)", "Nở hậu", "Sân thượng", "Gần Vinhomes"];
@@ -74,7 +75,36 @@ function featsOf(l) {
 const srcGroup = l => ["Đại Thế Kỷ", "Chợ Tốt", "Facebook", "Khảo sát"].includes(l.src) ? l.src : "Khác";
 function priceIn(l, b) { if (b === "Tất cả") return true; const p = priceOf(l); if (!p) return false; return b === "Dưới 5 tỷ" ? p < 5 : b === "5–10 tỷ" ? p >= 5 && p <= 10 : p > 10; }
 const yieldOf = l => { const t = num(l.thue), p = priceOf(l); return t && p ? t * 12 / (p * 1000) * 100 : null; };
-function passAdv(l) { const fs = F.feats.length ? featsOf(l) : null; return priceIn(l, F.price) && (F.src === "Tất cả" || srcGroup(l) === F.src) && (!F.dir || l.dir === F.dir) && (!fs || F.feats.every(x => fs.has(x))); }
+/* Đoán người đăng là chủ nhà hay môi giới.
+   Căn cứ: số căn cùng SĐT / cùng tên người đăng trong kho (chủ nhà thường chỉ đăng 1 căn), vai trò trong Danh bạ,
+   Chợ Tốt ghi "Môi giới"/"Cá nhân", từ ngữ trong tin và tên tài khoản. */
+let _pc = null, _pcKey = "";
+function posterCounts() {
+  const key = L.length + ":" + (L[0] && L[0].id);
+  if (_pc && _pcKey === key) return _pc;
+  const ph = new Map(), nm = new Map();
+  for (const l of L) { const p = phoneN(l.phone); if (p.length > 8) ph.set(p, (ph.get(p) || 0) + 1); const n = norm(l.owner); if (n.length > 3) nm.set(n, (nm.get(n) || 0) + 1); }
+  _pcKey = key; return (_pc = { ph, nm });
+}
+function posterOf(l) {
+  const { ph, nm } = posterCounts(), p = phoneN(l.phone), on = norm(l.owner), n = norm(l.notes), why = []; let sc = 0;
+  const cnt = p.length > 8 ? ph.get(p) || 1 : on.length > 3 ? nm.get(on) || 1 : 0, by = p.length > 8 ? "SĐT này" : "Người đăng này";
+  if (cnt >= 3) { sc += 3; why.push(`${by} đăng ${cnt} căn trong kho`); } else if (cnt === 2) { sc += 1; why.push(`${by} đăng 2 căn`); } else if (cnt === 1) { sc -= 1; why.push(`${by} chỉ đăng 1 căn`); }
+  const ct = p.length > 8 ? C.find(c => phoneN(c.phone) === p) : null;
+  if (ct && ["Đầu chủ", "Chuyên gia", "Môi giới"].includes(ct.role)) { sc += 3; why.push(`Danh bạ ghi là ${ct.role.toLowerCase()}`); }
+  if (ct && ct.role === "Chính chủ") { sc -= 4; why.push("Danh bạ ghi là chính chủ"); }
+  if (l.ownerType === "Chính chủ" && l.src === "Khảo sát") { sc -= 4; why.push("Anh đã xác nhận chính chủ"); }
+  else if (["Môi giới", "Chuyên gia"].includes(l.ownerType)) { sc += 2; why.push(`Ghi là ${l.ownerType.toLowerCase()}`); }
+  if (/nguoi dang: moi gioi/.test(n)) { sc += 2; why.push("Chợ Tốt đánh dấu môi giới"); } else if (/nguoi dang: ca nhan/.test(n)) { sc -= 1; why.push("Chợ Tốt ghi cá nhân đăng"); }
+  if (/\b(bds|bđs|nha dat|dia oc|land|real|house|home|group|invest|sale)\b|bat dong san|dau chu|chuyen gia|leader|\bsep\b/.test(on)) { sc += 2; why.push("Tên tài khoản kiểu môi giới"); }
+  if (/hoa hong|phi moi gioi|nhan ky gui|ky gui|xem them can|con nhieu can|nhieu can khac|ho tro vay|ho tro bank|ib em|inbox em|lh em|zalo em/.test(n)) { sc += 1; why.push("Lời lẽ kiểu môi giới"); }
+  if (/mien trung gian|khong tiep moi gioi|mien moi gioi|\bmtg\b|chinh chu ban|cc ban|chu nha ban|nha minh ban/.test(n) && cnt <= 1) { sc -= 2; why.push("Tin ghi chính chủ, miễn trung gian"); }
+  const label = sc >= 2 ? "Môi giới" : sc <= -2 ? "Có thể chủ nhà" : "Chưa rõ";
+  return { label, sc, why, cnt };
+}
+const POSTERS = ["Tất cả", "Có thể chủ nhà", "Môi giới", "Chưa rõ"];
+function passAdv(l) { if (F.poster !== "Tất cả" && posterOf(l).label !== F.poster) return false;
+  const fs = F.feats.length ? featsOf(l) : null; return priceIn(l, F.price) && (F.src === "Tất cả" || srcGroup(l) === F.src) && (!F.dir || l.dir === F.dir) && (!fs || F.feats.every(x => fs.has(x))); }
 let CF = { stage: "Tất cả", text: "" }, PF = { role: "Tất cả", text: "" };
 let layers = { "Nhà phố": true, "Đất nền": true, "Căn hộ": true, "Khác": true, spot: true, closed: false };
 let val = { street: "", area: "", ward: WARDS[0], type: TYPES[0], alley: ALLEYS[1] };
@@ -286,7 +316,7 @@ function lCard(l) {
   return `<div class="card" data-act="openL" data-id="${esc(l.id)}"><div class="card-flex">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : ""}<div style="flex:1">
 <div class="top"><div><div class="addr">${esc(l.addr || l.street || "Chưa có địa chỉ")}</div><div class="meta">${esc(l.ward)} · ${esc(l.type)} · ${esc(l.area || "?")} m²${l.w ? ` · ${esc(l.w)}×${esc(l.l || "?")}` : ""}${l.floors ? ` · ${esc(l.floors)} tầng` : ""}</div></div>
 <div><div class="price">${esc(ty(priceOf(l)))}</div><div class="ppm">${u ? esc(u.toFixed(1)) + " tr/m²" : ""}</div></div></div>
-<span class="tag st${si}">${esc(l.status)}</span><span class="tag">${esc(l.legal)}</span><span class="tag">${esc(l.alley)}</span>${l.dir ? `<span class="tag">${esc(l.dir)}</span>` : ""}${a ? `<span class="tag score">★ ${a.toFixed(1)}</span>` : ""}<span class="tag src">${esc(l.src || "")}</span>
+<span class="tag st${si}">${esc(l.status)}</span><span class="tag">${esc(l.legal)}</span><span class="tag">${esc(l.alley)}</span>${l.dir ? `<span class="tag">${esc(l.dir)}</span>` : ""}${a ? `<span class="tag score">★ ${a.toFixed(1)}</span>` : ""}<span class="tag src">${esc(l.src || "")}</span>${(g => `<span class="tag ${g.label === "Có thể chủ nhà" ? "own" : g.label === "Môi giới" ? "mg" : ""}">${esc(g.label)}</span>`)(posterOf(l))}
 ${(f => f.length ? `<div>${f.map(x => `<span class="tag feat">${esc(x)}</span>`).join("")}</div>` : "")([...featsOf(l)].filter(x => x !== "Hẻm xe hơi tới nhà" || l.alley !== "Hẻm xe hơi").slice(0, 4))}${yieldOf(l) ? `<div class="meta st2" style="font-weight:600">Cho thuê ${esc(l.thue)} tr/tháng · lợi suất ${yieldOf(l).toFixed(1)}%/năm</div>` : ""}
 ${d != null ? `<div class="meta ${d < 0 ? "st2" : "st0"}" style="font-weight:600">${d < 0 ? "Rẻ hơn" : "Cao hơn"} ${Math.abs(d).toFixed(0)}% so với trung bình ${esc(l.type.toLowerCase())} ${esc(l.ward)}</div>` : ""}
 </div></div></div>`;
@@ -303,7 +333,7 @@ function cCard(c) {
 }
 function pCard(c) {
   const n = ownedBy(c).length;
-  return `<div class="card" data-act="openP" data-id="${esc(c.id)}"><div class="addr">${esc(c.name || "Chưa có tên")}</div><div class="meta">${esc(c.role)}${c.area ? " · " + esc(c.area) : ""}${n ? ` · ${n} căn trong kho` : ""}</div>${c.notes ? `<div class="meta">${esc(c.notes.slice(0, 120))}</div>` : ""}<div class="contact">${contactBtns(c)}</div></div>`;
+  return `<div class="card" data-act="openP" data-id="${esc(c.id)}"><div class="addr">${esc(c.name || "Chưa có tên")}</div><div class="meta">${esc(c.role)}${c.area ? " · " + esc(c.area) : ""}${n ? ` · ${n} căn trong kho` : ""}</div>${n >= 3 && c.role === "Chính chủ" ? `<div class="meta st0">Đăng ${n} căn: nhiều khả năng là môi giới</div>` : ""}${c.notes ? `<div class="meta">${esc(c.notes.slice(0, 120))}</div>` : ""}<div class="contact">${contactBtns(c)}</div></div>`;
 }
 const needText = c => [(c.needType && c.needType !== "Bất kỳ") ? c.needType : "Mọi loại", (c.needWards || []).length ? c.needWards.join(", ") : "mọi phường", (num(c.budgetMin) || num(c.budgetMax)) ? `${num(c.budgetMin) ? ty(num(c.budgetMin)) : "0"} – ${num(c.budgetMax) ? ty(num(c.budgetMax)) : "…"}` : "chưa có ngân sách", num(c.areaMin) ? `từ ${num(c.areaMin)} m²` : ""].filter(Boolean).map(esc).join(" · ");
 const ownedBy = c => { const p = phoneN(c.phone); return L.filter(l => l.ownerId === c.id || (p.length > 8 && phoneN(l.phone) === p)); };
@@ -348,6 +378,7 @@ function viewList() {
 <input data-filter="text" value="${esc(F.text)}" placeholder="Tìm địa chỉ, đường, đầu chủ, SĐT…">
 <label>Giá</label>${chipRow(PRICES, F.price, "fPrice")}
 <label>Nguồn</label>${chipRow(SRCF, F.src, "fSrc")}
+<label>Người đăng</label>${chipRow(POSTERS, F.poster, "fPoster")}
 <label>Phường</label>${chipRow(["Tất cả", ...WARDS], F.ward, "fWard")}
 <details class="paste" ${F.feats.length || F.dir || F.type !== "Tất cả" || F.status !== "Đang bán" ? "open" : ""}><summary>Lọc thêm: loại, hướng, hẻm xe hơi, thang máy, nội thất, dòng tiền…${F.feats.length ? ` (${F.feats.length})` : ""}</summary>
 <label>Loại</label>${chipRow(["Tất cả", ...TYPES], F.type, "fType")}
@@ -483,6 +514,7 @@ function viewData() {
   return `<h3>Nhập dữ liệu</h3><p class="note">Chọn file .json (ví dụ file dữ liệu cũ em gửi). Căn đã có trong app sẽ được bỏ qua, giữ nguyên đánh giá, ảnh, nhật ký của anh.</p>
 <input type="file" id="importFile" accept=".json,application/json"><div class="note" id="importMsg">${esc(importMsg)}</div>
 <h3>Xuất dữ liệu</h3><div class="row"><button class="btn ghost" data-act="exportCsv">Xuất Excel (CSV)</button><button class="btn ghost" data-act="exportKml">Xuất Google My Maps (KML)</button><button class="btn ghost" data-act="exportJson">Sao lưu (JSON)</button></div>
+<h3>Cập nhật app</h3><p class="note">Bản đang dùng: <b>${APP_VER}</b>. Bấm nút dưới để tải bản mới nhất (dữ liệu giữ nguyên).</p><button class="btn ghost" data-act="appReload">Cập nhật app ngay</button>
 <h3>Tài khoản</h3><p class="note">${esc(user && user.email)}${store.kind === "local" ? " · chưa đồng bộ, chỉ lưu trên máy này" : " · dữ liệu đồng bộ trên mọi máy anh đăng nhập"}</p>
 ${store.kind !== "local" ? `<button class="btn ghost" data-act="logout">Đăng xuất</button>` : ""}`;
 }
@@ -528,7 +560,7 @@ ${photosView(l.photos)}
 <div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${okUrl(l.link) ? `<a class="btn ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 ${buildBlock(l)}
-<h3>Đầu chủ</h3><div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l)}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
+<h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l)}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
 ${fit.length ? `<h3>Khách đang tìm căn như này (${fit.length})</h3>${fit.map(c => `<div class="card" data-act="openC" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><div class="meta">${needText(c)}</div></div>`).join("")}` : ""}
 ${l.notes ? `<h3>Ghi chú</h3><p style="white-space:pre-wrap">${esc(l.notes)}</p>` : ""}
@@ -851,11 +883,12 @@ document.addEventListener("click", async e => {
   switch (act) {
     case "nav": go(v); break;
     case "layer": layers[v] = !layers[v]; renderLayers(); drawMarkers(); break;
+    case "fPoster": F.poster = v; renderView(); drawMarkers(true); break;
     case "fPrice": F.price = v; renderView(); drawMarkers(true); break;
     case "fSrc": F.src = v; renderView(); drawMarkers(true); break;
     case "fDir": F.dir = v === "Tất cả" ? "" : v; renderView(); drawMarkers(true); break;
     case "fFeat": F.feats = F.feats.includes(v) ? F.feats.filter(x => x !== v) : [...F.feats, v]; renderView(); drawMarkers(true); break;
-    case "fReset": F = { ...F, price: "Tất cả", src: "Tất cả", dir: "", feats: [] }; renderView(); drawMarkers(true); break;
+    case "fReset": F = { ...F, price: "Tất cả", src: "Tất cả", dir: "", feats: [], poster: "Tất cả" }; renderView(); drawMarkers(true); break;
     case "fWard": F.ward = v; renderView(); break; case "fStatus": F.status = v; renderView(); break; case "fType": F.type = v; renderView(); break;
     case "fStage": CF.stage = v; renderView(); break; case "fRole": PF.role = v; renderView(); break;
     case "toolTab": toolTab = v; renderView(); break;
@@ -870,6 +903,7 @@ document.addEventListener("click", async e => {
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} openSheet({ kind: "FB", id: l.id }); toast("Đã chép bài đăng"); } break; }
+    case "appReload": { try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (_) {} location.reload(); break; }
     case "fbAdd": { const n = $("#fbName").value.trim(), u = $("#fbUrl").value.trim(); if (!okUrl(u) || !/facebook\.com|fb\.com/.test(u)) { toast("Anh dán link nhóm Facebook (bắt đầu bằng https://)"); break; } setFbGroups([...fbGroups(), { name: n || "Nhóm Facebook", url: u }]); renderView(); toast("Đã lưu nhóm"); break; }
     case "fbDel": { const g = fbGroups(); g.splice(+v, 1); setFbGroups(g); renderView(); break; }
     case "copyTxt": try { await navigator.clipboard.writeText(a.dataset.v); toast("Đã chép: " + a.dataset.v); } catch (_) { toast("Không chép được, anh bấm giữ để copy"); } break;

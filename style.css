@@ -102,3 +102,5 @@ th{color:var(--mute);font-weight:500}
 .seg{overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{white-space:nowrap;flex:1 0 auto}
 .tag.feat{background:#e8f4ec;color:#1f6b3a}.tag.src{background:transparent;border:1px solid var(--line,#e5dede);color:var(--mute)}
 @media (prefers-color-scheme:dark){.tag.feat{background:#1e3a29;color:#9fdcb4}}
+.tag.own{background:#e3f1ff;color:#0b5394;font-weight:700}.tag.mg{background:#f3eded;color:#7a5b5b}
+@media (prefers-color-scheme:dark){.tag.own{background:#123049;color:#9cc9f5}.tag.mg{background:#3a2f2f;color:#d6bcbc}}
