@@ -7,11 +7,46 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "07/12/2026 d";
+const APP_VER = "09/12/2026";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
-const SPOTK = ["Khu vực", "Tuyến đường", "Tiện ích", "Dự án", "Khác"];
+const SPOTK = ["Khu vực", "Tuyến đường", "Tiện ích", "Dự án", "Quy hoạch", "Khác"];
+/* Mốc hạ tầng và dự án lớn. Toạ độ GẦN ĐÚNG (sai số vài trăm mét), dùng để ước khoảng cách khi tư vấn.
+   Ranh giới, lộ giới chính xác phải tra GIS Sở QH-KT. Anh có thể thêm mốc riêng: Điểm khảo sát loại "Dự án" hoặc "Quy hoạch". */
+const MOC = [
+  ...[["Thảo Điền", 10.8027, 106.7333], ["An Phú", 10.8020, 106.7432], ["Rạch Chiếc", 10.8085, 106.7553], ["Phước Long", 10.8213, 106.7588], ["Bình Thái", 10.8327, 106.7637], ["Thủ Đức", 10.8461, 106.7713], ["Khu Công nghệ cao", 10.8590, 106.7888], ["Đại học Quốc gia", 10.8667, 106.8013], ["Bến xe Suối Tiên", 10.8790, 106.8148]]
+    .map(([n, lat, lng]) => ({ g: "metro", name: "Ga Metro " + n, lat, lng, note: "Metro số 1 Bến Thành – Suối Tiên, chạy từ 12/2024" })),
+  { g: "vd2", name: "Vành đai 2 – nút Xa lộ Hà Nội (khu Rạch Chiếc)", lat: 10.8100, lng: 106.7585, note: "Đoạn Thủ Đức đang thi công, nối Phạm Văn Đồng – Xa lộ Hà Nội – Mai Chí Thọ" },
+  { g: "vd3", name: "Vành đai 3 – cầu Nhơn Trạch (Phú Hữu)", lat: 10.7870, lng: 106.8290, note: "Đoạn qua TP Thủ Đức, theo kế hoạch thông xe 2026" },
+  { g: "vd3", name: "Vành đai 3 – nút cao tốc Long Thành (Long Trường)", lat: 10.8060, lng: 106.8270, note: "Giao cắt cao tốc TP.HCM – Long Thành – Dầu Giây" },
+  { g: "vd3", name: "Vành đai 3 – nút Tân Vạn", lat: 10.8950, lng: 106.8160, note: "Giao Quốc lộ 1, Xa lộ Hà Nội" },
+  { g: "ct", name: "Cao tốc Long Thành – nút An Phú (đầu tuyến)", lat: 10.7920, lng: 106.7495, note: "Cao tốc TP.HCM – Long Thành – Dầu Giây, đang mở rộng" },
+  { g: "da", name: "The Global City (Masterise)", lat: 10.7935, lng: 106.7715, note: "Khu đô thị 117 ha, Đỗ Xuân Hợp – An Phú" },
+  { g: "da", name: "Vinhomes Grand Park", lat: 10.8415, lng: 106.8355, note: "Đại đô thị 271 ha, Long Thạnh Mỹ – Long Bình, có Vincom Mega Mall" },
+  { g: "da", name: "Lakeview City", lat: 10.7925, lng: 106.7625, note: "Khu nhà phố Novaland, Song Hành – An Phú" },
+  { g: "da", name: "Khu Công nghệ cao TP.HCM (SHTP)", lat: 10.8445, lng: 106.7990, note: "Hàng chục nghìn kỹ sư, chuyên gia: nguồn khách thuê, mua lớn" },
+  { g: "da", name: "Làng Đại học Quốc gia", lat: 10.8760, lng: 106.8010, note: "Hàng chục nghìn sinh viên: nhu cầu thuê phòng" },
+  { g: "da", name: "Bến xe Miền Đông mới", lat: 10.8795, lng: 106.8160, note: "" },
+  { g: "da", name: "Vincom Plaza Lê Văn Việt", lat: 10.8453, lng: 106.7795, note: "" },
+  { g: "da", name: "Khu đô thị mới Thủ Thiêm", lat: 10.7720, lng: 106.7220, note: "Trung tâm tài chính mới" }];
+const MOCG = { metro: ["Metro", "#7b2cbf", "M"], vd2: ["Vành đai 2", "#e8590c", "2"], vd3: ["Vành đai 3", "#e8590c", "3"], ct: ["Cao tốc", "#c92a2a", "CT"], da: ["Dự án, tiện ích lớn", "#2b8a3e", "★"] };
+const mocAll = () => [...MOC, ...S.filter(s => s.lat != null && (s.kind === "Dự án" || s.kind === "Quy hoạch")).map(s => ({ g: s.kind === "Quy hoạch" ? "qh" : "da", name: s.name, lat: +s.lat, lng: +s.lng, note: s.rateNote || "" }))];
+const kmS = m => "~" + (m / 1000).toFixed(1).replace(".", ",") + " km";
+function nearMoc(l) {
+  if (l.lat == null) return [];
+  const p = { lat: +l.lat, lng: +l.lng }, best = {};
+  for (const m of mocAll()) { const d = dist(p, m), k = m.g === "da" ? "da" : m.g; (best[k] = best[k] || []).push({ ...m, d }); }
+  const out = [];
+  for (const k of ["metro", "vd2", "vd3", "ct", "qh"]) if (best[k]) out.push(best[k].sort((a, b) => a.d - b.d)[0]);
+  if (best.da) out.push(...best.da.sort((a, b) => a.d - b.d).slice(0, 3));
+  return out;
+}
+function mocBlock(l) {
+  const n = nearMoc(l); if (!n.length) return "";
+  return `<h3>Gần hạ tầng, dự án lớn</h3><div class="scroll"><table>${n.map(m => `<tr><th>${esc((MOCG[m.g] || ["Quy hoạch"])[0])}</th><td style="white-space:normal">${esc(m.name)} <b>${kmS(m.d)}</b>${m.note ? `<div class="meta">${esc(m.note)}</div>` : ""}</td></tr>`).join("")}</table></div><p class="note">Khoảng cách đường chim bay, vị trí mốc gần đúng. Lộ giới, ranh quy hoạch chính xác anh bấm <b>Tra quy hoạch</b>.</p>`;
+}
+const mocLine = l => { const n = nearMoc(l).filter(m => m.d < 5000).sort((a, b) => a.d - b.d).slice(0, 3); return n.length ? "Gần: " + n.map(m => `${m.name.replace(/ \(.*\)$/, "")} ${kmS(m.d)}`).join(" · ") : ""; };
 const ROLES = ["Chính chủ", "Đầu chủ", "Chuyên gia", "Môi giới"];
 const STAGES = ["Mới", "Đang tư vấn", "Đã dẫn xem", "Thương lượng", "Đặt cọc", "Chốt", "Ngưng"];
 const CSRC = ["Giới thiệu", "Facebook", "Zalo", "Chợ Tốt", "Đi đường", "Khác"];
@@ -106,7 +141,8 @@ const POSTERS = ["Tất cả", "Có thể chủ nhà", "Môi giới", "Chưa rõ
 function passAdv(l) { if (F.poster !== "Tất cả" && posterOf(l).label !== F.poster) return false;
   const fs = F.feats.length ? featsOf(l) : null; return priceIn(l, F.price) && (F.src === "Tất cả" || srcGroup(l) === F.src) && (!F.dir || l.dir === F.dir) && (!fs || F.feats.every(x => fs.has(x))); }
 let CF = { stage: "Tất cả", text: "" }, PF = { role: "Tất cả", text: "" };
-let layers = { "Nhà phố": true, "Đất nền": true, "Căn hộ": true, "Khác": true, spot: true, closed: false };
+let layers = { "Nhà phố": true, "Đất nền": true, "Căn hộ": true, "Khác": true, spot: true, moc: true, closed: false };
+let mocLayer = null;
 let val = { street: "", area: "", ward: WARDS[0], type: TYPES[0], alley: ALLEYS[1] };
 
 /* ---------- Khởi động ---------- */
@@ -263,14 +299,28 @@ function drawLeaf(fit) {
     m.on("click", () => peek("s", s.id)); markers.push(m);
   }
   clusterer.addLayers(markers);
+  drawMoc();
   if ((fit || !fitted || $("#mapSearch").value) && markers.length) {
     if (markers.length === 1) map.setView(markers[0].getLatLng(), 17); else map.fitBounds(L_.latLngBounds(markers.map(m => m.getLatLng())), { padding: [60, 60] });
     fitted = true;
   }
 }
+function drawMoc() {
+  if (!leaf) return;
+  if (!mocLayer) mocLayer = L_.layerGroup();
+  mocLayer.clearLayers();
+  if (!layers.moc) { map.removeLayer(mocLayer); return; }
+  const st = MOC.filter(m => m.g === "metro");
+  L_.polyline(st.map(m => [m.lat, m.lng]), { color: "#7b2cbf", weight: 4, opacity: .55 }).bindTooltip("Metro số 1 (đi theo Xa lộ Hà Nội)").addTo(mocLayer);
+  for (const m of mocAll()) {
+    const [t, c, lb] = MOCG[m.g] || ["Quy hoạch", "#e8590c", "Q"];
+    L_.marker([m.lat, m.lng], { icon: pinIcon(c, true, lb), zIndexOffset: 800 }).bindPopup(`<b>${esc(m.name)}</b><br>${esc(t)}${m.note ? "<br>" + esc(m.note) : ""}<br><i>Vị trí gần đúng</i>`).addTo(mocLayer);
+  }
+  if (!map.hasLayer(mocLayer)) mocLayer.addTo(map);
+}
 function mapPan(pos, z) { if (leaf) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), z || 0)); else { map.panTo(pos); if (z && map.getZoom() < z) map.setZoom(z); } }
 function renderLayers() {
-  const chips = [["Nhà phố", "Nhà phố"], ["Đất nền", "Đất nền"], ["Căn hộ", "Căn hộ"], ["spot", "Điểm khảo sát"], ["closed", "Đã bán / ngưng"]];
+  const chips = [["Nhà phố", "Nhà phố"], ["Đất nền", "Đất nền"], ["Căn hộ", "Căn hộ"], ["spot", "Điểm khảo sát"], ["moc", "Metro, vành đai, dự án"], ["closed", "Đã bán / ngưng"]];
   $("#mapLayers").innerHTML = chips.map(([k, t]) => `<button class="chip ${layers[k] ? "on" : ""}" data-act="layer" data-v="${k}">${t}</button>`).join("");
 }
 function peek(kind, id) {
@@ -360,7 +410,7 @@ function matches(c) {
     .sort((a, b) => b.s - a.s).map(x => x.l);
 }
 function shareText(l) {
-  return [`${l.type} ${l.area || "?"} m²${l.w ? ` (${l.w} × ${l.l || "?"})` : ""}${l.floors ? `, ${l.floors} tầng` : ""}`, `${l.addr || l.street || ""}, ${l.ward}`, `Giá: ${ty(num(l.ask))}`, `Pháp lý: ${l.legal}`, l.alley && l.alley !== "Chưa rõ" ? `Đường vào: ${l.alley}` : "", l.dir ? `Hướng: ${l.dir}` : "", (f => f.length ? "Đặc điểm: " + f.join(", ") : "")([...featsOf(l)]), l.pn ? `${l.pn} phòng ngủ${l.wc ? ", " + l.wc + " WC" : ""}` : "", num(l.thue) ? `Đang cho thuê ${l.thue} tr/tháng${yieldOf(l) ? ` (lợi suất ${yieldOf(l).toFixed(1)}%/năm)` : ""}` : "", l.amen ? `Tiện ích: ${l.amen}` : "", (c => c && c.tang ? `Xây được (ước tính): ${c.tang} tầng, sàn trệt ${c.foot.toFixed(0)} m², tổng sàn ≈ ${c.san.toFixed(0)} m²` : "")(buildCalc(l)), l.lat != null ? `Vị trí: https://maps.google.com/?q=${l.lat},${l.lng}` : "", meLine()].filter(Boolean).join("\n");
+  return [`${l.type} ${l.area || "?"} m²${l.w ? ` (${l.w} × ${l.l || "?"})` : ""}${l.floors ? `, ${l.floors} tầng` : ""}`, `${l.addr || l.street || ""}, ${l.ward}`, `Giá: ${ty(num(l.ask))}`, `Pháp lý: ${l.legal}`, l.alley && l.alley !== "Chưa rõ" ? `Đường vào: ${l.alley}` : "", l.dir ? `Hướng: ${l.dir}` : "", (f => f.length ? "Đặc điểm: " + f.join(", ") : "")([...featsOf(l)]), l.pn ? `${l.pn} phòng ngủ${l.wc ? ", " + l.wc + " WC" : ""}` : "", num(l.thue) ? `Đang cho thuê ${l.thue} tr/tháng${yieldOf(l) ? ` (lợi suất ${yieldOf(l).toFixed(1)}%/năm)` : ""}` : "", l.amen ? `Tiện ích: ${l.amen}` : "", (c => c && c.tang ? `Xây được (ước tính): ${c.tang} tầng, sàn trệt ${c.foot.toFixed(0)} m², tổng sàn ≈ ${c.san.toFixed(0)} m²` : "")(buildCalc(l)), mocLine(l), l.lat != null ? `Vị trí: https://maps.google.com/?q=${l.lat},${l.lng}` : "", meLine()].filter(Boolean).join("\n");
 }
 async function share(text) {
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === "AbortError") return; }
@@ -491,6 +541,8 @@ function viewFbPost() {
   const l = find(L, sheet.id); if (!l) return null; const g = fbGroups(), txt = fbText(l);
   return `<h2>Đăng Facebook</h2><p class="note">Bài đã được chép vào bộ nhớ. Mở nhóm hoặc trang cá nhân, bấm “Viết gì đó…”, giữ ngón tay → <b>Dán</b>, rồi thêm ảnh.</p>
 <textarea id="fbTxt" style="min-height:220px">${esc(txt)}</textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="copyTxt" data-v="${esc(txt)}">Chép lại bài</button>
+<button class="btn" style="width:100%;margin-top:8px" data-act="shareFiles" data-id="${esc(l.id)}">Chia sẻ kèm ảnh → Zalo / Facebook…</button>
+<p class="note">Bấm nút trên, chọn <b>Zalo</b> (gửi nhóm, bạn bè, hoặc <b>Nhật ký</b> nếu Zalo của anh có mục này) hay <b>Facebook</b>. Bài đã chép sẵn: nếu ô nội dung trống thì giữ ngón tay → <b>Dán</b>.<br>Đăng <b>Nhật ký Zalo</b> cách chắc chắn: mở Zalo → tab <b>Nhật ký</b> → <b>Hôm nay bạn thế nào?</b> → Dán → thêm ảnh từ máy.</p>
 <h3>Mở để đăng</h3><div class="row"><a class="btn" href="https://www.facebook.com/" target="_blank" rel="noopener">Trang cá nhân</a>${g.map(x => `<a class="btn ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join("")}</div>
 ${g.length ? "" : `<p class="note">Lưu link các nhóm hay đăng ở <b>Công cụ → Facebook</b> để lần sau bấm một cái là mở.</p>`}
 ${(l.photos || []).length ? `<h3>Ảnh của căn</h3>${photosView(l.photos)}<p class="note">Bấm vào ảnh → giữ ngón tay → Lưu ảnh, rồi chọn ảnh khi đăng.</p>` : ""}
@@ -570,6 +622,7 @@ ${photosView(l.photos, "listings")}
 <div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${okUrl(l.link) ? `<a class="btn ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 ${buildBlock(l)}
+${mocBlock(l)}
 <h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
 ${fit.length ? `<h3>Khách đang tìm căn như này (${fit.length})</h3>${fit.map(c => `<div class="card" data-act="openC" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><div class="meta">${needText(c)}</div></div>`).join("")}` : ""}
@@ -938,6 +991,27 @@ document.addEventListener("click", async e => {
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} openSheet({ kind: "FB", id: l.id }); toast("Đã chép bài đăng"); } break; }
     case "hidePhoto": { const col = a.dataset.col, o = find(col === "listings" ? L : S, sheet.id); if (!o) break; if (!confirm("Bỏ ảnh này khỏi căn?")) break; const i = +a.dataset.i, p = o.photos[i]; patch(col, o, { photos: o.photos.filter((_, j) => j !== i) }); if (p && p.path) store.delPhoto(p.path); renderSheet(); toast("Đã bỏ ảnh"); break; }
+    case "shareFiles": {
+      const l = find(L, id); if (!l) break; const txt = fbText(l);
+      try { await navigator.clipboard.writeText(txt); } catch (_) {}
+      toast("Đang chuẩn bị ảnh…", 6000);
+      const files = [];
+      for (const [i, p] of (l.photos || []).slice(0, 10).entries()) {
+        try {
+          let b = null;
+          if (p.path && p.path.startsWith("idb:")) b = await idbBlob(p.path);
+          else { const u = photoUrl(p); if (u.startsWith("data:") || u.startsWith("blob:")) b = await (await fetch(u)).blob(); else { const r = await fetch(u, { mode: "cors" }); if (r.ok) b = await r.blob(); } }
+          if (b) files.push(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" }));
+        } catch (_) {}
+      }
+      $("#toast").hidden = true;
+      try {
+        if (files.length && navigator.canShare && navigator.canShare({ files })) await navigator.share({ files, text: txt });
+        else if (navigator.share) { await navigator.share({ text: txt }); if ((l.photos || []).length) toast("Ảnh của tin gốc không gửi kèm được: anh giữ ngón tay vào ảnh bên dưới → Lưu ảnh, rồi chọn khi đăng.", 7000); }
+        else toast("Đã chép bài, anh mở Zalo/Facebook rồi Dán");
+      } catch (e) { if (e.name !== "AbortError") toast("Không mở được khung chia sẻ, bài đã chép sẵn, anh mở Zalo/Facebook rồi Dán"); }
+      break;
+    }
     case "pick": { if (!draft) break; const k = a.dataset.k; draft[k] = draft[k] === v && k === "dir" ? "" : v; a.parentElement.querySelectorAll(".chip").forEach(b => b.classList.toggle("on", b === a && draft[k] === v)); break; }
     case "pickFeat": { if (!draft) break; const st = new Set(draft.feats || []); st.has(v) ? st.delete(v) : st.add(v); draft.feats = [...st]; a.classList.toggle("on", st.has(v)); break; }
     case "linkFb": case "linkPhone": {

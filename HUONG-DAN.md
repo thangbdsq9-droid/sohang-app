@@ -65,5 +65,7 @@ Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công c�
 | Lọc hàng | Ở **Kho hàng**: lọc theo giá (dưới 5 tỷ, 5–10 tỷ, trên 10 tỷ), nguồn (Đại Thế Kỷ, Chợ Tốt, Facebook…), phường. Bấm **Lọc thêm** để lọc loại, hướng, hẻm xe hơi, ô tô vào nhà, thang máy, nội thất đẹp, dòng tiền. Bản đồ lọc theo cùng điều kiện. |
 | Tính giá | Mở căn, bấm **Tính giá**: giá trị đất + nhà còn lại theo tuổi + thang máy, nội thất; so với giá chào và tính lợi suất cho thuê. |
 | Facebook | Lưu link nhóm ở **Công cụ → Facebook**. Mở căn, bấm **Đăng Facebook**: app soạn bài, chép sẵn, bấm mở nhóm rồi dán. |
+| Chia sẻ kèm ảnh | Trong **Đăng Facebook**, bấm **Chia sẻ kèm ảnh → Zalo / Facebook…**, chọn Zalo hoặc Facebook. Ảnh anh tự chụp được gửi kèm; ảnh lấy từ tin gốc thì giữ ngón tay vào ảnh → Lưu ảnh rồi chọn khi đăng. Nhật ký Zalo: mở Zalo → **Nhật ký** → Dán bài → thêm ảnh. |
+| Metro, vành đai, dự án lớn | Bản đồ có lớp **Metro, vành đai, dự án** (ga Metro số 1, Vành đai 2, Vành đai 3, cao tốc Long Thành, The Global City, Vinhomes Grand Park, Khu Công nghệ cao…). Mở một căn để xem khoảng cách tới từng mốc; bài gửi khách tự có dòng **Gần: …**. Vị trí mốc là gần đúng. Muốn thêm mốc: tạo Điểm khảo sát loại **Dự án** hoặc **Quy hoạch**. |
 | So sánh giá | Vào **Công cụ → Định giá**. App so sánh đơn giá/m² các căn cùng đường hoặc cùng phường và cùng loại hẻm, rồi đưa ra khoảng giá. |
 | Xuất dữ liệu | Xuất Excel (CSV), xuất Google My Maps (KML), hoặc sao lưu (JSON). |
