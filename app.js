@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "09/12/2026";
+const APP_VER = "09/12/2026 b";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -365,7 +365,9 @@ function contactBtns(o, col) {
 }
 /* Thông tin liên hệ của anh: tự gắn cuối tin gửi khách / bài Facebook */
 function me() { try { return JSON.parse(localStorage.sohang_me || "{}"); } catch (_) { return {}; } }
-function meLine() { const m = me(), p = phoneN(m.phone); return m.name || p || m.fb ? `Liên hệ: ${[m.name, p ? p + " (Zalo: https://zalo.me/" + p + ")" : "", okUrl(m.fb) ? "Facebook: " + m.fb : ""].filter(Boolean).join(" · ")}` : ""; }
+function meLine() { const m = me(), p = phoneN(m.phone); if (!m.name && !p && !m.fb) return ""; return "📞 Liên hệ: " + [m.name, m.phone].filter(Boolean).join(" - ") + (p ? `\nZalo: https://zalo.me/${p}` : "") + (okUrl(m.fb) ? `\nFacebook: ${m.fb}` : ""); }
+/* Link cài nhanh dòng liên hệ: …/?ten=…&sdt=…&fb=… (không lưu thông tin cá nhân trong mã nguồn). */
+(q => { if (!q.has("ten") && !q.has("sdt")) return; try { const m = me(); localStorage.sohang_me = JSON.stringify({ name: q.get("ten") ?? m.name ?? "", phone: q.get("sdt") ?? m.phone ?? "", fb: q.get("fb") ?? m.fb ?? "" }); } catch (_) {} history.replaceState(null, "", location.pathname); })(new URLSearchParams(location.search));
 function lCard(l) {
   const u = unit(l), m = wardMed(l), d = u && m ? (u - m) / m * 100 : null, si = Math.max(0, STATUS.indexOf(l.status)), a = avgRate(l.rate), ph = photoUrl((l.photos || [])[0]);
   return `<div class="card" data-act="openL" data-id="${esc(l.id)}"><div class="card-flex">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : ""}<div style="flex:1">
@@ -529,7 +531,7 @@ function viewFb() {
   const g = fbGroups();
   const m = me();
   return `<h3>Zalo, Facebook của anh</h3><p class="note">Lưu một lần. Mỗi khi bấm <b>Gửi khách</b> hay <b>Đăng Facebook</b>, cuối tin tự có dòng liên hệ kèm link Zalo và Facebook của anh để khách bấm vào là nhắn được ngay.</p>
-<div class="g2"><div><label>Tên hiển thị</label><input id="meName" value="${esc(m.name || "")}" placeholder="VD: Thắng BĐS Quận 9"></div><div><label>SĐT / Zalo</label><input id="mePhone" value="${esc(m.phone || "")}" inputmode="tel"></div></div>
+<div class="g2"><div><label>Tên hiển thị</label><input id="meName" value="${esc(m.name || "")}" placeholder="VD: Em Thắng nhà đất"></div><div><label>SĐT / Zalo</label><input id="mePhone" value="${esc(m.phone || "")}" inputmode="tel"></div></div>
 <label>Link Facebook của anh</label><input id="meFb" value="${esc(m.fb || "")}" placeholder="https://www.facebook.com/…"><button class="btn" style="margin-top:8px" data-act="meSave">Lưu</button>
 ${meLine() ? `<p class="note">Dòng sẽ gắn: ${esc(meLine())}</p>` : ""}
 <h3>Nhóm Facebook hay đăng</h3><p class="note">Lưu các nhóm Facebook mua bán nhà đất anh hay đăng. Khi mở một căn và bấm <b>Đăng Facebook</b>, app soạn sẵn bài, chép vào bộ nhớ và hiện danh sách nhóm để anh bấm vào dán.</p>
@@ -537,11 +539,31 @@ ${g.map((x, i) => `<div class="card" style="cursor:default"><div class="top" sty
 <h3>Thêm nhóm</h3><input id="fbName" placeholder="Tên nhóm, VD: Nhà đất Quận 9 chính chủ"><input id="fbUrl" placeholder="Link nhóm: https://www.facebook.com/groups/…" style="margin-top:8px"><button class="btn" style="margin-top:8px" data-act="fbAdd">Lưu nhóm</button>
 <p class="note">Facebook không cho app khác tự đăng bài vào nhóm, nên anh bấm mở nhóm rồi dán bài (giữ ngón tay → Dán) và thêm ảnh từ máy.</p>`;
 }
+const sharePrep = {};
+async function photoBlob(p) {
+  if (p.path && p.path.startsWith("idb:")) return idbBlob(p.path);
+  const u = photoUrl(p); if (!u) return null;
+  const r = await fetch(u, u.startsWith("data:") || u.startsWith("blob:") ? undefined : { mode: "cors" }); return r.ok ? r.blob() : null;
+}
+function prepShare(l) {
+  if (sharePrep[l.id]) return sharePrep[l.id].p;
+  const sp = sharePrep[l.id] = { done: false, files: [], miss: 0 };
+  sp.p = (async () => {
+    for (const [i, p] of (l.photos || []).slice(0, 10).entries()) {
+      try { const b = await photoBlob(p); if (b) sp.files.push(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" })); else sp.miss++; } catch (_) { sp.miss++; }
+    }
+    sp.done = true; const b = $("#shareBtn"), info = $("#shareInfo");
+    if (b && b.dataset.id === l.id) { b.textContent = shareLabel(l); info.innerHTML = shareInfo(l); }
+  })();
+  return sp.p;
+}
+const shareLabel = l => { const sp = sharePrep[l.id]; return !sp || !sp.done ? "Đang chuẩn bị ảnh…" : sp.files.length ? `Chia sẻ bài + ${sp.files.length} ảnh → Zalo / Facebook…` : "Chia sẻ bài → Zalo / Facebook…"; };
+const shareInfo = l => { const sp = sharePrep[l.id]; return sp && sp.done && sp.miss ? (sp.files.length ? `${sp.files.length} ảnh đã sẵn sàng gửi kèm. ` : "") + `${sp.miss} ảnh còn lại đang ở trang gốc nên không gửi kèm được` + (sp.files.length ? "." : `: anh nhập các file <b>anh-tai-san</b> em gửi (Công cụ → Dữ liệu → Nhập), hoặc giữ ngón tay vào ảnh bên dưới → Lưu ảnh.`) : ""; };
 function viewFbPost() {
   const l = find(L, sheet.id); if (!l) return null; const g = fbGroups(), txt = fbText(l);
   return `<h2>Đăng Facebook</h2><p class="note">Bài đã được chép vào bộ nhớ. Mở nhóm hoặc trang cá nhân, bấm “Viết gì đó…”, giữ ngón tay → <b>Dán</b>, rồi thêm ảnh.</p>
 <textarea id="fbTxt" style="min-height:220px">${esc(txt)}</textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="copyTxt" data-v="${esc(txt)}">Chép lại bài</button>
-<button class="btn" style="width:100%;margin-top:8px" data-act="shareFiles" data-id="${esc(l.id)}">Chia sẻ kèm ảnh → Zalo / Facebook…</button>
+<button class="btn" style="width:100%;margin-top:8px" data-act="shareFiles" data-id="${esc(l.id)}" id="shareBtn">${shareLabel(l)}</button><div class="note" id="shareInfo">${shareInfo(l)}</div>
 <p class="note">Bấm nút trên, chọn <b>Zalo</b> (gửi nhóm, bạn bè, hoặc <b>Nhật ký</b> nếu Zalo của anh có mục này) hay <b>Facebook</b>. Bài đã chép sẵn: nếu ô nội dung trống thì giữ ngón tay → <b>Dán</b>.<br>Đăng <b>Nhật ký Zalo</b> cách chắc chắn: mở Zalo → tab <b>Nhật ký</b> → <b>Hôm nay bạn thế nào?</b> → Dán → thêm ảnh từ máy.</p>
 <h3>Mở để đăng</h3><div class="row"><a class="btn" href="https://www.facebook.com/" target="_blank" rel="noopener">Trang cá nhân</a>${g.map(x => `<a class="btn ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join("")}</div>
 ${g.length ? "" : `<p class="note">Lưu link các nhóm hay đăng ở <b>Công cụ → Facebook</b> để lần sau bấm một cái là mở.</p>`}
@@ -989,27 +1011,20 @@ document.addEventListener("click", async e => {
     case "quyHoach": openSheet({ kind: "QH", id: sheet.id }); break;
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
-    case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} openSheet({ kind: "FB", id: l.id }); toast("Đã chép bài đăng"); } break; }
+    case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} delete sharePrep[l.id]; openSheet({ kind: "FB", id: l.id }); prepShare(l); toast("Đã chép bài đăng"); } break; }
     case "hidePhoto": { const col = a.dataset.col, o = find(col === "listings" ? L : S, sheet.id); if (!o) break; if (!confirm("Bỏ ảnh này khỏi căn?")) break; const i = +a.dataset.i, p = o.photos[i]; patch(col, o, { photos: o.photos.filter((_, j) => j !== i) }); if (p && p.path) store.delPhoto(p.path); renderSheet(); toast("Đã bỏ ảnh"); break; }
     case "shareFiles": {
-      const l = find(L, id); if (!l) break; const txt = fbText(l);
-      try { await navigator.clipboard.writeText(txt); } catch (_) {}
-      toast("Đang chuẩn bị ảnh…", 6000);
-      const files = [];
-      for (const [i, p] of (l.photos || []).slice(0, 10).entries()) {
-        try {
-          let b = null;
-          if (p.path && p.path.startsWith("idb:")) b = await idbBlob(p.path);
-          else { const u = photoUrl(p); if (u.startsWith("data:") || u.startsWith("blob:")) b = await (await fetch(u)).blob(); else { const r = await fetch(u, { mode: "cors" }); if (r.ok) b = await r.blob(); } }
-          if (b) files.push(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" }));
-        } catch (_) {}
-      }
-      $("#toast").hidden = true;
+      // iPhone chỉ mở khung chia sẻ nếu gọi ngay trong lần bấm, nên ảnh được chuẩn bị sẵn khi mở trang này.
+      const l = find(L, id); if (!l) break; const txt = fbText(l), sp = sharePrep[l.id];
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      if (!sp || !sp.done) { toast("Đang chuẩn bị ảnh, anh bấm lại sau 1–2 giây"); prepShare(l); break; }
+      const files = sp.files;
       try {
-        if (files.length && navigator.canShare && navigator.canShare({ files })) await navigator.share({ files, text: txt });
-        else if (navigator.share) { await navigator.share({ text: txt }); if ((l.photos || []).length) toast("Ảnh của tin gốc không gửi kèm được: anh giữ ngón tay vào ảnh bên dưới → Lưu ảnh, rồi chọn khi đăng.", 7000); }
+        if (files.length && navigator.canShare && navigator.canShare({ files, text: txt })) await navigator.share({ files, text: txt });
+        else if (files.length && navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); toast("Bài đã chép sẵn: giữ ngón tay vào ô nội dung → Dán", 5000); }
+        else if (navigator.share) await navigator.share({ text: txt });
         else toast("Đã chép bài, anh mở Zalo/Facebook rồi Dán");
-      } catch (e) { if (e.name !== "AbortError") toast("Không mở được khung chia sẻ, bài đã chép sẵn, anh mở Zalo/Facebook rồi Dán"); }
+      } catch (e) { if (e.name !== "AbortError") toast("Không mở được khung chia sẻ (" + e.name + "). Bài đã chép sẵn, anh mở Zalo/Facebook rồi Dán", 6000); }
       break;
     }
     case "pick": { if (!draft) break; const k = a.dataset.k; draft[k] = draft[k] === v && k === "dir" ? "" : v; a.parentElement.querySelectorAll(".chip").forEach(b => b.classList.toggle("on", b === a && draft[k] === v)); break; }
@@ -1111,8 +1126,9 @@ async function importJson(file) {
         if (id && have.has(id) && o.photosFix && colName === "listings") { const ex = find(L, id); if (ex) { const mine = (ex.photos || []).filter(p => p && p.path && p.path.startsWith("idb:")); const inc = (await Promise.all((d.photos || []).map(fix))).filter(p => p.url || p.path); patch("listings", ex, { photos: [...inc, ...mine], hidden: ex.hidden || [] }); fixed++; } continue; }
         if (id && have.has(id)) { skip++; continue; }
         delete d.photosFix; if (d.photos) d.photos = (await Promise.all(d.photos.map(fix))).filter(p => p.url || p.path); store.save(colName, id || null, d, onErr); n++; } };
+    if (j.me && typeof j.me === "object") { try { localStorage.sohang_me = JSON.stringify({ ...me(), ...j.me }); } catch (_) {} }
     if (Array.isArray(j)) await put("listings", j); else { await put("listings", j.listings); await put("spots", j.spots); await put("contacts", j.contacts); }
-    importMsg = `Đã nhập ${n} mục mới.` + (fixed ? ` Đã cập nhật ảnh (che mặt người) cho ${fixed} căn.` : "") + (skip ? ` Bỏ qua ${skip} mục đã có trong app (giữ nguyên đánh giá, ảnh, nhật ký của anh).` : ""); m.textContent = importMsg;
+    importMsg = `Đã nhập ${n} mục mới.` + (fixed ? ` Đã cập nhật ảnh cho ${fixed} căn.` : "") + (skip ? ` Bỏ qua ${skip} mục đã có trong app (giữ nguyên đánh giá, ảnh, nhật ký của anh).` : ""); m.textContent = importMsg;
   } catch (e) { importMsg = "File không đúng định dạng: " + e.message; m.textContent = importMsg; }
 }
 async function exportJson() {
