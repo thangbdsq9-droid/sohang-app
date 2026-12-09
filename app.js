@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "09/12/2026 b";
+const APP_VER = "09/12/2026 c";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -364,7 +364,8 @@ function contactBtns(o, col) {
   return h;
 }
 /* Thông tin liên hệ của anh: tự gắn cuối tin gửi khách / bài Facebook */
-function me() { try { return JSON.parse(localStorage.sohang_me || "{}"); } catch (_) { return {}; } }
+const ME_DEFAULT = { name: "Em Thắng nhà đất", phone: "0911.79.80.81", fb: "" };
+function me() { let m = {}; try { m = JSON.parse(localStorage.sohang_me || "{}") || {}; } catch (_) {} return { name: m.name || ME_DEFAULT.name, phone: m.phone || ME_DEFAULT.phone, fb: m.fb || "" }; }
 function meLine() { const m = me(), p = phoneN(m.phone); if (!m.name && !p && !m.fb) return ""; return "📞 Liên hệ: " + [m.name, m.phone].filter(Boolean).join(" - ") + (p ? `\nZalo: https://zalo.me/${p}` : "") + (okUrl(m.fb) ? `\nFacebook: ${m.fb}` : ""); }
 /* Link cài nhanh dòng liên hệ: …/?ten=…&sdt=…&fb=… (không lưu thông tin cá nhân trong mã nguồn). */
 (q => { if (!q.has("ten") && !q.has("sdt")) return; try { const m = me(); localStorage.sohang_me = JSON.stringify({ name: q.get("ten") ?? m.name ?? "", phone: q.get("sdt") ?? m.phone ?? "", fb: q.get("fb") ?? m.fb ?? "" }); } catch (_) {} history.replaceState(null, "", location.pathname); })(new URLSearchParams(location.search));
@@ -562,7 +563,7 @@ const shareInfo = l => { const sp = sharePrep[l.id]; return sp && sp.done && sp.
 function viewFbPost() {
   const l = find(L, sheet.id); if (!l) return null; const g = fbGroups(), txt = fbText(l);
   return `<h2>Đăng Facebook</h2><p class="note">Bài đã được chép vào bộ nhớ. Mở nhóm hoặc trang cá nhân, bấm “Viết gì đó…”, giữ ngón tay → <b>Dán</b>, rồi thêm ảnh.</p>
-<textarea id="fbTxt" style="min-height:220px">${esc(txt)}</textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="copyTxt" data-v="${esc(txt)}">Chép lại bài</button>
+<div class="note">Dòng liên hệ cuối bài: <b>${esc(meLine().split("\n")[0])}</b> (sửa ở Công cụ → Zalo &amp; Facebook)</div><textarea id="fbTxt" style="min-height:220px">${esc(txt)}</textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="copyTxt" data-v="${esc(txt)}">Chép lại bài</button>
 <button class="btn" style="width:100%;margin-top:8px" data-act="shareFiles" data-id="${esc(l.id)}" id="shareBtn">${shareLabel(l)}</button><div class="note" id="shareInfo">${shareInfo(l)}</div>
 <p class="note">Bấm nút trên, chọn <b>Zalo</b> (gửi nhóm, bạn bè, hoặc <b>Nhật ký</b> nếu Zalo của anh có mục này) hay <b>Facebook</b>. Bài đã chép sẵn: nếu ô nội dung trống thì giữ ngón tay → <b>Dán</b>.<br>Đăng <b>Nhật ký Zalo</b> cách chắc chắn: mở Zalo → tab <b>Nhật ký</b> → <b>Hôm nay bạn thế nào?</b> → Dán → thêm ảnh từ máy.</p>
 <h3>Mở để đăng</h3><div class="row"><a class="btn" href="https://www.facebook.com/" target="_blank" rel="noopener">Trang cá nhân</a>${g.map(x => `<a class="btn ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join("")}</div>
