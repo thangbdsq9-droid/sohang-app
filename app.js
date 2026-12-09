@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "09/12/2026 c";
+const APP_VER = "09/12/2026 d";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -553,18 +553,19 @@ function prepShare(l) {
     for (const [i, p] of (l.photos || []).slice(0, 10).entries()) {
       try { const b = await photoBlob(p); if (b) sp.files.push(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" })); else sp.miss++; } catch (_) { sp.miss++; }
     }
-    sp.done = true; const b = $("#shareBtn"), info = $("#shareInfo");
-    if (b && b.dataset.id === l.id) { b.textContent = shareLabel(l); info.innerHTML = shareInfo(l); }
+    sp.done = true; const b = $("#shareBtn"), info = $("#shareInfo"), sv = $("#saveBtn");
+    if (b && b.dataset.id === l.id) { b.textContent = shareLabel(l); info.innerHTML = shareInfo(l); if (sv) sv.textContent = sp.files.length ? `Lưu ${sp.files.length} ảnh của căn vào máy` : "Lưu ảnh của căn vào máy"; }
   })();
   return sp.p;
 }
 const shareLabel = l => { const sp = sharePrep[l.id]; return !sp || !sp.done ? "Đang chuẩn bị ảnh…" : sp.files.length ? `Chia sẻ bài + ${sp.files.length} ảnh → Zalo / Facebook…` : "Chia sẻ bài → Zalo / Facebook…"; };
-const shareInfo = l => { const sp = sharePrep[l.id]; return sp && sp.done && sp.miss ? (sp.files.length ? `${sp.files.length} ảnh đã sẵn sàng gửi kèm. ` : "") + `${sp.miss} ảnh còn lại đang ở trang gốc nên không gửi kèm được` + (sp.files.length ? "." : `: anh nhập các file <b>anh-tai-san</b> em gửi (Công cụ → Dữ liệu → Nhập), hoặc giữ ngón tay vào ảnh bên dưới → Lưu ảnh.`) : ""; };
+const shareInfo = l => { const sp = sharePrep[l.id]; if (sp && sp.done && !sp.files.length && sp.miss) return `<div class="warn">Ảnh của căn này vẫn nằm trên trang Chợ Tốt / Đại Thế Kỷ nên chưa gửi kèm được. Anh vào <b>Công cụ → Dữ liệu → Chọn tệp</b>, nhập lần lượt các file <b>anh-tai-san-1</b> đến <b>7</b> em gửi (mỗi file một lần), rồi mở lại trang này.</div>`; return sp && sp.done && sp.miss ? (sp.files.length ? `${sp.files.length} ảnh đã sẵn sàng gửi kèm. ` : "") + `${sp.miss} ảnh còn lại đang ở trang gốc nên không gửi kèm được` + (sp.files.length ? "." : `: anh nhập các file <b>anh-tai-san</b> em gửi (Công cụ → Dữ liệu → Nhập), hoặc giữ ngón tay vào ảnh bên dưới → Lưu ảnh.`) : ""; };
 function viewFbPost() {
   const l = find(L, sheet.id); if (!l) return null; const g = fbGroups(), txt = fbText(l);
   return `<h2>Đăng Facebook</h2><p class="note">Bài đã được chép vào bộ nhớ. Mở nhóm hoặc trang cá nhân, bấm “Viết gì đó…”, giữ ngón tay → <b>Dán</b>, rồi thêm ảnh.</p>
 <div class="note">Dòng liên hệ cuối bài: <b>${esc(meLine().split("\n")[0])}</b> (sửa ở Công cụ → Zalo &amp; Facebook)</div><textarea id="fbTxt" style="min-height:220px">${esc(txt)}</textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="copyTxt" data-v="${esc(txt)}">Chép lại bài</button>
-<button class="btn" style="width:100%;margin-top:8px" data-act="shareFiles" data-id="${esc(l.id)}" id="shareBtn">${shareLabel(l)}</button><div class="note" id="shareInfo">${shareInfo(l)}</div>
+<button class="btn" style="width:100%;margin-top:8px" data-act="shareFiles" data-id="${esc(l.id)}" id="shareBtn">${shareLabel(l)}</button><button class="btn ghost" style="width:100%;margin-top:8px" data-act="saveImgs" data-id="${esc(l.id)}" id="saveBtn">Lưu ảnh của căn vào máy</button><div class="note" id="shareInfo">${shareInfo(l)}</div>
+<p class="note"><b>Cách chắc chắn nhất để có ảnh:</b> bấm <b>Lưu ảnh của căn vào máy</b> → chọn <b>Lưu hình ảnh</b> (ảnh vào thư viện Ảnh của iPhone) → mở Zalo/Facebook, dán bài rồi bấm biểu tượng ảnh chọn các ảnh vừa lưu.</p>
 <p class="note">Bấm nút trên, chọn <b>Zalo</b> (gửi nhóm, bạn bè, hoặc <b>Nhật ký</b> nếu Zalo của anh có mục này) hay <b>Facebook</b>. Bài đã chép sẵn: nếu ô nội dung trống thì giữ ngón tay → <b>Dán</b>.<br>Đăng <b>Nhật ký Zalo</b> cách chắc chắn: mở Zalo → tab <b>Nhật ký</b> → <b>Hôm nay bạn thế nào?</b> → Dán → thêm ảnh từ máy.</p>
 <h3>Mở để đăng</h3><div class="row"><a class="btn" href="https://www.facebook.com/" target="_blank" rel="noopener">Trang cá nhân</a>${g.map(x => `<a class="btn ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join("")}</div>
 ${g.length ? "" : `<p class="note">Lưu link các nhóm hay đăng ở <b>Công cụ → Facebook</b> để lần sau bấm một cái là mở.</p>`}
@@ -1014,6 +1015,14 @@ document.addEventListener("click", async e => {
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} delete sharePrep[l.id]; openSheet({ kind: "FB", id: l.id }); prepShare(l); toast("Đã chép bài đăng"); } break; }
     case "hidePhoto": { const col = a.dataset.col, o = find(col === "listings" ? L : S, sheet.id); if (!o) break; if (!confirm("Bỏ ảnh này khỏi căn?")) break; const i = +a.dataset.i, p = o.photos[i]; patch(col, o, { photos: o.photos.filter((_, j) => j !== i) }); if (p && p.path) store.delPhoto(p.path); renderSheet(); toast("Đã bỏ ảnh"); break; }
+    case "saveImgs": {
+      const l = find(L, id); if (!l) break; const sp = sharePrep[l.id];
+      if (!sp || !sp.done) { toast("Đang chuẩn bị ảnh, anh bấm lại sau 1–2 giây"); prepShare(l); break; }
+      if (!sp.files.length) { toast("Căn này chưa có ảnh trên máy: anh nhập các file anh-tai-san em gửi (Công cụ → Dữ liệu)", 7000); break; }
+      try { if (navigator.canShare && navigator.canShare({ files: sp.files })) await navigator.share({ files: sp.files }); else { for (const f of sp.files) { const a2 = document.createElement("a"); a2.href = URL.createObjectURL(f); a2.download = f.name; a2.click(); } } }
+      catch (e) { if (e.name !== "AbortError") toast("Không lưu được (" + e.name + ")", 6000); }
+      break;
+    }
     case "shareFiles": {
       // iPhone chỉ mở khung chia sẻ nếu gọi ngay trong lần bấm, nên ảnh được chuẩn bị sẵn khi mở trang này.
       const l = find(L, id); if (!l) break; const txt = fbText(l), sp = sharePrep[l.id];
