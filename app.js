@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "09/12/2026 d";
+const APP_VER = "10/12/2026";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -365,7 +365,11 @@ function contactBtns(o, col) {
 }
 /* Thông tin liên hệ của anh: tự gắn cuối tin gửi khách / bài Facebook */
 const ME_DEFAULT = { name: "Em Thắng nhà đất", phone: "0911.79.80.81", fb: "" };
-function me() { let m = {}; try { m = JSON.parse(localStorage.sohang_me || "{}") || {}; } catch (_) {} return { name: m.name || ME_DEFAULT.name, phone: m.phone || ME_DEFAULT.phone, fb: m.fb || "" }; }
+function me() { let m = {}; try { m = JSON.parse(localStorage.sohang_me || "{}") || {}; } catch (_) {} const phone = m.phone || ME_DEFAULT.phone;
+  // Dọn tên nếu lỡ dán cả dòng mẫu "Dòng sẽ gắn: 📞 Liên hệ: … - SĐT".
+  let name = String(m.name || "").split("\n")[0].replace(/^(\s|📞|dòng sẽ gắn:?|liên hệ:?)+/giu, "").replace(/(\s|📞|dòng sẽ gắn:?|liên hệ:?)+/giu, " ").trim();
+  if (phoneN(phone) && phoneN(name).endsWith(phoneN(phone))) name = name.replace(/[\s\-–:]*[\d.\s]{9,}$/, "").trim();
+  return { name: name || ME_DEFAULT.name, phone, fb: m.fb || "" }; }
 function meLine() { const m = me(), p = phoneN(m.phone); if (!m.name && !p && !m.fb) return ""; return "📞 Liên hệ: " + [m.name, m.phone].filter(Boolean).join(" - ") + (p ? `\nZalo: https://zalo.me/${p}` : "") + (okUrl(m.fb) ? `\nFacebook: ${m.fb}` : ""); }
 /* Link cài nhanh dòng liên hệ: …/?ten=…&sdt=…&fb=… (không lưu thông tin cá nhân trong mã nguồn). */
 (q => { if (!q.has("ten") && !q.has("sdt")) return; try { const m = me(); localStorage.sohang_me = JSON.stringify({ name: q.get("ten") ?? m.name ?? "", phone: q.get("sdt") ?? m.phone ?? "", fb: q.get("fb") ?? m.fb ?? "" }); } catch (_) {} history.replaceState(null, "", location.pathname); })(new URLSearchParams(location.search));
@@ -559,7 +563,7 @@ function prepShare(l) {
   return sp.p;
 }
 const shareLabel = l => { const sp = sharePrep[l.id]; return !sp || !sp.done ? "Đang chuẩn bị ảnh…" : sp.files.length ? `Chia sẻ bài + ${sp.files.length} ảnh → Zalo / Facebook…` : "Chia sẻ bài → Zalo / Facebook…"; };
-const shareInfo = l => { const sp = sharePrep[l.id]; if (sp && sp.done && !sp.files.length && sp.miss) return `<div class="warn">Ảnh của căn này vẫn nằm trên trang Chợ Tốt / Đại Thế Kỷ nên chưa gửi kèm được. Anh vào <b>Công cụ → Dữ liệu → Chọn tệp</b>, nhập lần lượt các file <b>anh-tai-san-1</b> đến <b>7</b> em gửi (mỗi file một lần), rồi mở lại trang này.</div>`; return sp && sp.done && sp.miss ? (sp.files.length ? `${sp.files.length} ảnh đã sẵn sàng gửi kèm. ` : "") + `${sp.miss} ảnh còn lại đang ở trang gốc nên không gửi kèm được` + (sp.files.length ? "." : `: anh nhập các file <b>anh-tai-san</b> em gửi (Công cụ → Dữ liệu → Nhập), hoặc giữ ngón tay vào ảnh bên dưới → Lưu ảnh.`) : ""; };
+const shareInfo = l => { const sp = sharePrep[l.id]; if (sp && sp.done && !sp.files.length && sp.miss) return `<div class="warn">Ảnh của căn này vẫn nằm trên trang Chợ Tốt / Đại Thế Kỷ nên app chưa gửi kèm được. Cách nhanh: kéo xuống mục <b>Ảnh của căn</b>, <b>giữ ngón tay vào từng ảnh → Lưu vào Ảnh</b>. Hoặc nhập một lần các file <b>anh-tai-san-1</b> đến <b>7</b> em gửi (Công cụ → Dữ liệu → Chọn tệp) để lần sau bấm một nút là có ảnh.</div>`; return sp && sp.done && sp.miss ? (sp.files.length ? `${sp.files.length} ảnh đã sẵn sàng gửi kèm. ` : "") + `${sp.miss} ảnh còn lại đang ở trang gốc nên không gửi kèm được` + (sp.files.length ? "." : `: anh nhập các file <b>anh-tai-san</b> em gửi (Công cụ → Dữ liệu → Nhập), hoặc giữ ngón tay vào ảnh bên dưới → Lưu ảnh.`) : ""; };
 function viewFbPost() {
   const l = find(L, sheet.id); if (!l) return null; const g = fbGroups(), txt = fbText(l);
   return `<h2>Đăng Facebook</h2><p class="note">Bài đã được chép vào bộ nhớ. Mở nhóm hoặc trang cá nhân, bấm “Viết gì đó…”, giữ ngón tay → <b>Dán</b>, rồi thêm ảnh.</p>
@@ -569,7 +573,7 @@ function viewFbPost() {
 <p class="note">Bấm nút trên, chọn <b>Zalo</b> (gửi nhóm, bạn bè, hoặc <b>Nhật ký</b> nếu Zalo của anh có mục này) hay <b>Facebook</b>. Bài đã chép sẵn: nếu ô nội dung trống thì giữ ngón tay → <b>Dán</b>.<br>Đăng <b>Nhật ký Zalo</b> cách chắc chắn: mở Zalo → tab <b>Nhật ký</b> → <b>Hôm nay bạn thế nào?</b> → Dán → thêm ảnh từ máy.</p>
 <h3>Mở để đăng</h3><div class="row"><a class="btn" href="https://www.facebook.com/" target="_blank" rel="noopener">Trang cá nhân</a>${g.map(x => `<a class="btn ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join("")}</div>
 ${g.length ? "" : `<p class="note">Lưu link các nhóm hay đăng ở <b>Công cụ → Facebook</b> để lần sau bấm một cái là mở.</p>`}
-${(l.photos || []).length ? `<h3>Ảnh của căn</h3>${photosView(l.photos)}<p class="note">Bấm vào ảnh → giữ ngón tay → Lưu ảnh, rồi chọn ảnh khi đăng.</p>` : ""}
+${(l.photos || []).length ? `<h3 id="fbPhotos">Ảnh của căn</h3>${photosView(l.photos)}<p class="note">Bấm vào ảnh → giữ ngón tay → Lưu ảnh, rồi chọn ảnh khi đăng.</p>` : ""}
 <button class="btn ghost" style="width:100%;margin-top:10px" data-act="openL" data-id="${esc(l.id)}">← Quay lại căn</button>`;
 }
 function viewVal() {
@@ -1018,7 +1022,7 @@ document.addEventListener("click", async e => {
     case "saveImgs": {
       const l = find(L, id); if (!l) break; const sp = sharePrep[l.id];
       if (!sp || !sp.done) { toast("Đang chuẩn bị ảnh, anh bấm lại sau 1–2 giây"); prepShare(l); break; }
-      if (!sp.files.length) { toast("Căn này chưa có ảnh trên máy: anh nhập các file anh-tai-san em gửi (Công cụ → Dữ liệu)", 7000); break; }
+      if (!sp.files.length) { const ph = $("#fbPhotos"); if (ph) ph.scrollIntoView({ behavior: "smooth" }); toast("Ảnh căn này còn trên trang gốc: anh giữ ngón tay vào từng ảnh bên dưới → Lưu vào Ảnh", 7000); break; }
       try { if (navigator.canShare && navigator.canShare({ files: sp.files })) await navigator.share({ files: sp.files }); else { for (const f of sp.files) { const a2 = document.createElement("a"); a2.href = URL.createObjectURL(f); a2.download = f.name; a2.click(); } } }
       catch (e) { if (e.name !== "AbortError") toast("Không lưu được (" + e.name + ")", 6000); }
       break;
