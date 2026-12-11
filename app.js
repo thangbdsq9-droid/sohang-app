@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "11/12/2026";
+const APP_VER = "11/12/2026 b";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -651,6 +651,7 @@ ${photosView(l.photos, "listings")}
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 ${buildBlock(l)}
 ${mocBlock(l)}
+${aroundBlock(l)}
 ${qaBlock(l)}
 <h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${srcLinks(l, "btn sm ghost")}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
@@ -1028,6 +1029,80 @@ function qaBlock(l) {
   const Q = qaList(l);
   return `<details class="more"><summary>Khách hỏi – trả lời mẫu (${Q.length} câu)</summary><p class="note">Soạn theo thông tin của căn này. Đọc lại, sửa cho đúng thực tế trước khi gửi khách.</p>${Q.map(([q, a]) => `<div class="log"><b>${esc(q)}</b><div>${esc(a)}</div><button class="btn sm ghost" style="margin-top:6px" data-act="copyTxt" data-v="${esc(a)}">Chép câu trả lời</button></div>`).join("")}</details>`;
 }
+/* ---------- Xung quanh căn (OpenStreetMap, điện thoại gọi thẳng Overpass) ----------
+   Đường lớn, công trình đang/sắp xây, trường, bệnh viện, chợ, công viên, và các điểm cần lưu ý
+   (nghĩa trang, chùa, nhà thờ, đình, miếu). Dữ liệu cộng đồng, có thể thiếu. Kết quả lưu trên máy. */
+const OVERPASS = "https://overpass-api.de/api/interpreter";
+const arKey = l => `sohang_ar_${(+l.lat).toFixed(4)}_${(+l.lng).toFixed(4)}`;
+const arGet = l => { try { return JSON.parse(localStorage[arKey(l)] || "null"); } catch (_) { return null; } };
+const arBusy = new Set();
+function arQuery(lat, lng) {
+  const A = r => `(around:${r},${lat},${lng})`;
+  return `[out:json][timeout:25];
+(way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]["name"]${A(1000)};way["highway"="construction"]${A(2000)};way["highway"="proposed"]${A(2000)};)->.r;
+.r out tags geom;
+(nwr["landuse"="construction"]${A(1000)};nwr["building"="construction"]["name"]${A(1000)};
+nwr["landuse"="cemetery"]${A(1000)};nwr["amenity"="grave_yard"]${A(1000)};nwr["historic"="tomb"]${A(500)};
+nwr["amenity"="place_of_worship"]${A(800)};
+nwr["amenity"~"^(school|kindergarten|university|college|hospital|clinic|marketplace)$"]${A(1500)};
+nwr["shop"~"^(supermarket|mall)$"]${A(1500)};nwr["leisure"="park"]["name"]${A(1200)};);
+out tags center;`;
+}
+function segDist(p, a, b) { const k = Math.cos(p.lat * Math.PI / 180) * 111320, q = 110540; const ax = (a.lon - p.lng) * k, ay = (a.lat - p.lat) * q, bx = (b.lon - p.lng) * k, by = (b.lat - p.lat) * q; const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy; const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0; return Math.hypot(ax + t * dx, ay + t * dy); }
+function arClassify(el, p) {
+  const t = el.tags || {}, name = t.name || t["name:vi"] || "";
+  let d;
+  if (el.geometry && el.geometry.length > 1) { d = Infinity; for (let i = 1; i < el.geometry.length; i++) d = Math.min(d, segDist(p, el.geometry[i - 1], el.geometry[i])); }
+  else { const c = el.center || el; if (c.lat == null) return null; d = dist(p, { lat: c.lat, lng: c.lon }); }
+  const n = norm(name);
+  if (t.highway === "construction" || t.highway === "proposed") return { g: "xay", name: (name || "Tuyến đường") + (t.highway === "proposed" ? " (quy hoạch)" : " (đang thi công)"), d };
+  if (t.highway) return { g: "duong", name, d, cls: t.highway };
+  if (t.landuse === "construction" || t.building === "construction") return { g: "xay", name: name || "Công trình đang xây dựng", d };
+  if (t.landuse === "cemetery" || t.amenity === "grave_yard") return { g: "luuy", name: name || "Nghĩa trang / khu mộ", kind: "Nghĩa trang, mộ", d };
+  if (t.historic === "tomb") return { g: "luuy", name: name || "Mộ", kind: "Mộ", d };
+  if (t.amenity === "place_of_worship") { const kind = /chua|tu vien|thien vien|tinh xa/.test(n) || t.religion === "buddhist" ? "Chùa" : /nha tho|giao xu|thanh duong/.test(n) || t.religion === "christian" ? "Nhà thờ" : /dinh\b/.test(n) ? "Đình" : /mieu|den\b|dien\b/.test(n) ? "Đền, miếu" : "Nơi thờ tự"; return { g: "luuy", name: name || kind, kind, d }; }
+  if (t.amenity === "hospital" || t.amenity === "clinic") return { g: "yte", name: name || (t.amenity === "hospital" ? "Bệnh viện" : "Phòng khám"), kind: t.amenity === "hospital" ? "Bệnh viện" : "Phòng khám", d };
+  if (t.amenity === "kindergarten") return { g: "truong", name: name || "Trường mầm non", kind: "Mầm non", d };
+  if (t.amenity === "school") return { g: "truong", name: name || "Trường học", kind: /tieu hoc/.test(n) ? "Tiểu học" : /trung hoc co so|thcs/.test(n) ? "THCS" : /trung hoc pho thong|thpt/.test(n) ? "THPT" : /mam non|mau giao/.test(n) ? "Mầm non" : "Trường", d };
+  if (t.amenity === "university" || t.amenity === "college") return { g: "truong", name: name || "Trường đại học", kind: "Đại học, cao đẳng", d };
+  if (t.amenity === "marketplace") return { g: "mua", name: name || "Chợ", kind: "Chợ", d };
+  if (t.shop) return { g: "mua", name: name || (t.shop === "mall" ? "Trung tâm thương mại" : "Siêu thị"), kind: t.shop === "mall" ? "TTTM" : "Siêu thị", d };
+  if (t.leisure === "park") return { g: "cv", name, kind: "Công viên", d };
+  return null;
+}
+async function loadAround(l, force) {
+  if (l.lat == null || arBusy.has(l.id) || (!force && arGet(l))) return;
+  arBusy.add(l.id); const box = $("#around"); if (box) box.innerHTML = `<p class="note">Đang quét xung quanh căn (đường lớn, trường, bệnh viện, chùa, nghĩa trang…)…</p>`;
+  try {
+    const r = await fetch(OVERPASS, { method: "POST", body: new URLSearchParams({ data: arQuery(+l.lat, +l.lng) }) });
+    if (!r.ok) throw new Error("máy chủ bản đồ trả lỗi " + r.status);
+    const j = await r.json(), p = { lat: +l.lat, lng: +l.lng }, best = new Map();
+    for (const el of j.elements || []) { const x = arClassify(el, p); if (!x || !isFinite(x.d)) continue; x.named = !!((el.tags || {}).name || (el.tags || {})["name:vi"]); const k = x.g + "|" + norm(x.name); if (!best.has(k) || best.get(k).d > x.d) best.set(k, { ...x, d: Math.round(x.d) }); }
+    const items = [...best.values()].sort((a, b) => a.d - b.d);
+    try { localStorage[arKey(l)] = JSON.stringify({ t: Date.now(), items }); } catch (_) {}
+  } catch (e) { const b2 = $("#around"); if (b2) b2.innerHTML = `<div class="warn">Chưa quét được (${esc(e.message || e)}). Kiểm tra mạng rồi bấm thử lại.</div><button class="btn sm ghost" data-act="arScan" data-id="${esc(l.id)}">Quét lại</button>`; arBusy.delete(l.id); return; }
+  arBusy.delete(l.id);
+  const b3 = $("#around"); if (b3 && sheet && sheet.id === l.id) b3.outerHTML = aroundBlock(l);
+}
+const AR_G = [["duong", "Đường lớn gần nhất", 1000], ["xay", "Công trình đang xây, tuyến quy hoạch", 2000], ["truong", "Trường học", 1500], ["yte", "Bệnh viện, phòng khám", 1500], ["mua", "Chợ, siêu thị, TTTM", 1500], ["cv", "Công viên", 1200], ["luuy", "Cần lưu ý (nghĩa trang, mộ, chùa, nhà thờ, đình, miếu)", 1000]];
+const mS = d => d < 1000 ? `${d} m` : (d / 1000).toFixed(1).replace(".", ",") + " km";
+function aroundBlock(l) {
+  if (l.lat == null) return "";
+  const c = arGet(l);
+  if (!c) { setTimeout(() => loadAround(l), 50); return `<div id="around"><h3>Xung quanh căn</h3><p class="note">Đang quét…</p></div>`; }
+  const by = g => c.items.filter(x => x.g === g);
+  const rows = AR_G.map(([g, t, lim]) => { const xs = by(g).filter(x => x.d <= lim).slice(0, g === "duong" ? 5 : 8); if (!xs.length) return g === "luuy" ? `<tr><th>${t}</th><td>Không thấy trong 1 km (theo dữ liệu bản đồ)</td></tr>` : ""; return `<tr><th>${t}</th><td style="white-space:normal">${xs.map(x => `${g === "luuy" && x.d < 200 ? "⚠️ " : ""}${x.kind && x.named && !norm(x.name).includes(norm(x.kind)) ? esc(x.kind) + " " : ""}${esc(x.name)} <b>${mS(x.d)}</b>`).join("<br>")}</td></tr>`; }).join("");
+  return `<div id="around"><h3>Xung quanh căn</h3><div class="scroll"><table>${rows}</table></div>
+<div class="row"><button class="btn sm ghost" data-act="arAmen" data-id="${esc(l.id)}">Đưa vào ô Tiện ích</button><button class="btn sm ghost" data-act="arScan" data-id="${esc(l.id)}">Quét lại</button></div>
+<p class="note">Khoảng cách đường chim bay từ ghim. Dữ liệu OpenStreetMap (cộng đồng đóng góp) nên có thể thiếu, nhất là mộ lẻ trong khu dân cư, miếu nhỏ: khi khảo sát anh nhìn thêm thực tế. Quét ngày ${esc(fmtD(new Date(c.t).toISOString().slice(0, 10)))}.</p></div>`;
+}
+/* Dòng tiện ích tích cực để gửi khách (không đưa mục cần lưu ý). */
+function arLine(l) {
+  const c = l.lat != null && arGet(l); if (!c) return "";
+  const pick = (g, n, lim) => c.items.filter(x => x.g === g && x.d <= lim).slice(0, n);
+  const xs = [...pick("duong", 2, 800), ...pick("truong", 2, 1000), ...pick("yte", 1, 1500), ...pick("mua", 2, 1200), ...pick("cv", 1, 1000)];
+  return xs.length ? xs.map(x => `${x.g === "duong" && !/^đường/i.test(x.name) ? "đường " : ""}${x.name} ${mS(x.d)}`).join(", ") : "";
+}
 function viewQH() {
   const l = find(L, sheet.id); if (!l) return null;
   const ward = String(l.ward || "").replace(" (cũ)", "");
@@ -1142,6 +1217,8 @@ document.addEventListener("click", async e => {
     case "soClip": try { const v = await navigator.clipboard.readText(); if (v) applySo(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "quyHoach": openSheet({ kind: "QH", id: sheet.id }); break;
     case "readGis": showGis(); break;
+    case "arScan": { const l = find(L, id); if (l) loadAround(l, true); break; }
+    case "arAmen": { const l = find(L, id), t = l && arLine(l); if (!t) { toast("Chưa có tiện ích nào để thêm"); break; } patch("listings", l, { amen: [l.amen, "Gần " + t].filter(Boolean).join("; ").slice(0, 400) }); toast("Đã thêm vào ô Tiện ích"); renderSheet(); break; }
     case "saveGis": { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
