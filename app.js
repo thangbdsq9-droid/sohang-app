@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "11/12/2026 b";
+const APP_VER = "11/12/2026 c";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -649,9 +649,9 @@ function detailL() {
 ${photosView(l.photos, "listings")}
 <div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${srcLinks(l, "btn ghost")}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
+${aroundBlock(l)}
 ${buildBlock(l)}
 ${mocBlock(l)}
-${aroundBlock(l)}
 ${qaBlock(l)}
 <h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${srcLinks(l, "btn sm ghost")}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
@@ -1087,7 +1087,7 @@ async function loadAround(l, force) {
 const AR_G = [["duong", "Đường lớn gần nhất", 1000], ["xay", "Công trình đang xây, tuyến quy hoạch", 2000], ["truong", "Trường học", 1500], ["yte", "Bệnh viện, phòng khám", 1500], ["mua", "Chợ, siêu thị, TTTM", 1500], ["cv", "Công viên", 1200], ["luuy", "Cần lưu ý (nghĩa trang, mộ, chùa, nhà thờ, đình, miếu)", 1000]];
 const mS = d => d < 1000 ? `${d} m` : (d / 1000).toFixed(1).replace(".", ",") + " km";
 function aroundBlock(l) {
-  if (l.lat == null) return "";
+  if (l.lat == null) return `<div id="around"><h3>Xung quanh căn</h3><div class="warn">Căn này chưa ghim vị trí nên chưa xem được đường lớn, trường, bệnh viện, chùa, nghĩa trang xung quanh. Bấm <b>Sửa</b> → <b>Ghim trên bản đồ</b> (hoặc chụp ảnh sổ có bảng toạ độ) rồi lưu.</div></div>`;
   const c = arGet(l);
   if (!c) { setTimeout(() => loadAround(l), 50); return `<div id="around"><h3>Xung quanh căn</h3><p class="note">Đang quét…</p></div>`; }
   const by = g => c.items.filter(x => x.g === g);
