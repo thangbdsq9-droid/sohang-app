@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "10/12/2026";
+const APP_VER = "11/12/2026";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -647,11 +647,12 @@ function detailL() {
   const fit = customers().filter(c => matches(c).some(x => x.id === l.id));
   return `<span class="tag st${Math.max(0, STATUS.indexOf(l.status))}">${esc(l.status)}</span><h2 style="margin-top:6px">${esc(l.addr || l.street || "Căn chưa có địa chỉ")}</h2><div class="meta">${esc(l.ward)} · ${esc(l.type)}</div>
 ${photosView(l.photos, "listings")}
-<div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${okUrl(l.link) ? `<a class="btn ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
+<div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${srcLinks(l, "btn ghost")}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 ${buildBlock(l)}
 ${mocBlock(l)}
-<h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${okUrl(l.link) ? `<a class="btn sm ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>` : ""}</div>
+${qaBlock(l)}
+<h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${srcLinks(l, "btn sm ghost")}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
 ${fit.length ? `<h3>Khách đang tìm căn như này (${fit.length})</h3>${fit.map(c => `<div class="card" data-act="openC" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><div class="meta">${needText(c)}</div></div>`).join("")}` : ""}
 ${l.notes ? `<h3>Ghi chú</h3><p style="white-space:pre-wrap">${esc(l.notes)}</p>` : ""}
@@ -743,7 +744,7 @@ ${f("amen", "Tiện ích xung quanh", 'placeholder="Gần chợ, trường, Vinh
 <div class="g2">${f("fb", "Facebook đầu chủ")}${f("link", "Link tin gốc")}</div>${f("fbPost", "Link bài Facebook")}
 </details>
 <details class="more" data-sec="so" ${openSecs.has("so") || has(d, ["soTo", "soThua", "dtSo", "dtOdt", "mucDich"]) ? "open" : ""}><summary>Thông tin sổ: tờ, thửa, thổ cư… (dán chữ từ sổ)</summary>
-<p class="note">Chụp trang sổ có phần “Thửa đất”. iPhone: mở ảnh, giữ ngón tay vào chữ → <b>Chọn tất cả → Sao chép</b>. Android: <b>Google Ống kính → Văn bản → Sao chép</b>. Dán vào ô dưới. App không lưu tên, CCCD của chủ sổ.</p><textarea id="soBox" placeholder="Dán chữ trên sổ vào đây"></textarea><div class="row"><button type="button" class="btn sm" data-act="parseSo">Tự điền thông tin sổ</button><button type="button" class="btn sm ghost" data-act="soClip">Dán từ bộ nhớ</button></div><div class="note" id="soMsg"></div>
+<p class="note">Chụp trang sổ có phần “Thửa đất”. iPhone: mở ảnh, giữ ngón tay vào chữ → <b>Chọn tất cả → Sao chép</b>. Android: <b>Google Ống kính → Văn bản → Sao chép</b>. Dán vào ô dưới. App không lưu tên, CCCD của chủ sổ.</p><label class="btn" style="width:100%;margin:6px 0 8px;text-align:center">📷 Chụp / chọn ảnh sổ, app tự đọc<input type="file" accept="image/*" multiple hidden data-act="ocrSo"></label><p class="note">Chụp thẳng, đủ sáng các trang có <b>Thửa đất</b> và <b>sơ đồ, bảng toạ độ</b> (chọn nhiều ảnh cùng lúc được). App đọc chữ ngay trên máy, ảnh sổ không lưu và không gửi đi đâu. Có bảng toạ độ thì app tự ghim đúng vị trí thửa đất để tra GIS.</p><textarea id="soBox" placeholder="Hoặc dán chữ trên sổ vào đây"></textarea><div class="row"><button type="button" class="btn sm" data-act="parseSo">Tự điền thông tin sổ</button><button type="button" class="btn sm ghost" data-act="soClip">Dán từ bộ nhớ</button></div><div class="note" id="soMsg"></div>
 <div class="g3">${f("soTo", "Tờ số", 'inputmode="numeric"')}${f("soThua", "Thửa số", 'inputmode="numeric"')}${f("dtSo", "DT trên sổ m²", 'inputmode="decimal"')}${f("dtOdt", "Thổ cư m²", 'inputmode="decimal"')}${f("dtSan", "DT sàn m²", 'inputmode="decimal"')}${f("soSeri", "Seri sổ")}</div>
 ${f("soAddr", "Địa chỉ trên sổ")}${f("mucDich", "Mục đích sử dụng")}<div class="g2">${f("thoiHan", "Thời hạn")}${f("nguonGoc", "Nguồn gốc")}</div>
 </details>
@@ -848,6 +849,12 @@ function applySo(text) {
   if (o._floors && !num(d.floors)) d.floors = o._floors;
   if (o.soAddr) { const w = WARDS.slice(0, 5).find(w => norm(o.soAddr).includes(norm(w.replace(" (cũ)", "")))); if (w) d.ward = w; if (!d.addr) d.addr = o.soAddr; }
   if (/s[ổo]\s*h[ồo]ng|quy[ềe]n\s*s[ởo]\s*h[ữu]u\s*nh[àa]/i.test(text) && d.legal === "Khác") d.legal = "Sổ hồng riêng";
+  const pts = parseSoPts(text);
+  if (pts.length >= 3) {
+    d.soPts = pts; const c = ptsCenter(pts), w = fromVN2000(c.x, c.y), A = ptsArea(pts);
+    got.push(`${pts.length} góc toạ độ (DT theo toạ độ ≈ ${A.toFixed(1)} m²)`);
+    if (d.lat == null || dist({ lat: +d.lat, lng: +d.lng }, w) < 30 || confirm(`Toạ độ trên sổ cách ghim hiện tại ${Math.round(dist({ lat: +d.lat, lng: +d.lng }, w))} m. Dời ghim về đúng vị trí thửa đất theo sổ?`)) { d.lat = +w.lat.toFixed(6); d.lng = +w.lng.toFixed(6); d.approx = false; got.push("đã ghim theo toạ độ sổ"); }
+  }
   renderSheet();
   const msg = $("#soMsg"); if (msg) msg.textContent = got.length ? "Đã điền: " + got.join(", ") + ". Anh kiểm tra lại cho đúng." : "Chưa đọc được. Anh chép phần có chữ “Thửa đất số”, “Tờ bản đồ số”.";
   openSecs.add("so");
@@ -913,12 +920,127 @@ function toVN2000(lat, lng) {
   return { x, y };
 }
 const vnNum = v => v.toFixed(3).replace(".", ",");
+/* VN-2000 (TM3, kinh tuyến trục 105°45′) → WGS84: ngược lại toVN2000. */
+function fromVN2000(x, y) {
+  const a = 6378137, f = 1 / 298.257223563, e2 = f * (2 - f), r = Math.PI / 180, k0 = 0.9999, L0 = 105.75 * r, ep2 = e2 / (1 - e2);
+  const M = x / k0, mu = M / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256)), e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+  const B1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+  const N1 = a / Math.sqrt(1 - e2 * Math.sin(B1) ** 2), T1 = Math.tan(B1) ** 2, C1 = ep2 * Math.cos(B1) ** 2, R1 = a * (1 - e2) / (1 - e2 * Math.sin(B1) ** 2) ** 1.5, D = (y - 500000) / (N1 * k0);
+  const B = B1 - (N1 * Math.tan(B1) / R1) * (D ** 2 / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 ** 2 - 9 * ep2) * D ** 4 / 24 + (61 + 90 * T1 + 298 * C1 + 45 * T1 ** 2 - 252 * ep2 - 3 * C1 ** 2) * D ** 6 / 720);
+  const Lg = L0 + (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 ** 2 + 8 * ep2 + 24 * T1 ** 2) * D ** 5 / 120) / Math.cos(B1);
+  const N = a / Math.sqrt(1 - e2 * Math.sin(B) ** 2);
+  let X = N * Math.cos(B) * Math.cos(Lg), Y = N * Math.cos(B) * Math.sin(Lg), Z = N * (1 - e2) * Math.sin(B);
+  const tx = -191.90441429, ty = -39.30318279, tz = -111.45032835, s = 0.252906278e-6, sr = r / 3600;
+  const rx = -0.00928836 * sr, ry = 0.01975479 * sr, rz = -0.00427372 * sr;
+  [X, Y, Z] = [X - rz * Y + ry * Z, rz * X + Y - rx * Z, -ry * X + rx * Y + Z];
+  X = X * (1 + s) + tx; Y = Y * (1 + s) + ty; Z = Z * (1 + s) + tz;
+  const p = Math.hypot(X, Y); let la = Math.atan2(Z, p * (1 - e2));
+  for (let i = 0; i < 6; i++) { const n = a / Math.sqrt(1 - e2 * Math.sin(la) ** 2); la = Math.atan2(Z + e2 * n * Math.sin(la), p); }
+  return { lat: la / r, lng: Math.atan2(Y, X) / r };
+}
+/* Toạ độ góc thửa trên sổ (bảng "Tọa độ" X ~ 1.1xx.xxx, Y ~ 5xx.xxx–6xx.xxx ở TP.HCM). */
+function parseSoPts(raw) {
+  const fixD = w => w.replace(/[Oo]/g, "0").replace(/G/g, "6").replace(/[Il|]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+  const t = String(raw).replace(/(?<![\p{L}\d])[A-Za-z](\d{6,7})(?=[.,]\d{1,3}(?![\p{L}\d]))/gu, "$1").replace(/(?<![\p{L}\d])[\dOoGIl|SB]{6,7}(?=[.,]\d{1,3}(?![\p{L}\d]))/gu, w => (w.match(/\d/g) || []).length >= 4 ? fixD(w) : w).replace(/\b(1\s?[12]\d{2}|[56]\d{2})[ ](\d{3})(?=[.,]\d|\b)/g, (_, a, b) => a.replace(/\s/g, "") + b), out = [];
+  const num2 = (a, b) => +(a.replace(/[.,]/g, "") + (b ? "." + b : ""));
+  const reX = /\b(1[12]\d{5}|1[.,]?[12]\d{2}[.,]?\d{3})(?:[.,](\d{1,3}))?\b/, reY = /\b([56]\d{5}|[56]\d{2}[.,]\d{3})(?:[.,](\d{1,3}))?\b/;
+  for (const line of t.split(/\n/)) {
+    const mx = line.match(reX); if (!mx) continue;
+    const rest = line.slice(line.indexOf(mx[0]) + mx[0].length), my = rest.match(reY); if (!my) continue;
+    const x = num2(mx[1], mx[2]), y = num2(my[1], my[2]);
+    if (x > 1.1e6 && x < 1.3e6 && y > 5e5 && y < 7e5 && !out.some(p => Math.abs(p[0] - x) < 0.01 && Math.abs(p[1] - y) < 0.01)) out.push([x, y]);
+  }
+  return out.slice(0, 40);
+}
+const ptsCenter = pts => { let A = 0, cx = 0, cy = 0; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length], k = x1 * y2 - x2 * y1; A += k; cx += (x1 + x2) * k; cy += (y1 + y2) * k; } if (Math.abs(A) < 1e-6) return { x: pts.reduce((s, p) => s + p[0], 0) / pts.length, y: pts.reduce((s, p) => s + p[1], 0) / pts.length }; return { x: cx / (3 * A), y: cy / (3 * A) }; };
+const ptsArea = pts => { let A = 0; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; A += x1 * y2 - x2 * y1; } return Math.abs(A) / 2; };
+/* Đọc kết quả tra GIS (dán chữ hoặc ảnh chụp màn hình) → chỉ tiêu quy hoạch. */
+function parseGIS(raw) {
+  const t = String(raw).replace(/\r/g, "").replace(/[ \t]+/g, " "), o = {};
+  const n = v => v ? String(+v.replace(",", ".")) : "";
+  const cn = t.match(/(đất\s*ở\s*hiện\s*hữu|đất\s*ở\s*mới|đất\s*hỗn\s*hợp|đất\s*cây\s*xanh|đất\s*giao\s*thông|đất\s*công\s*trình\s*công\s*cộng|đất\s*ở)/i);
+  if (cn) { const v = cn[1].replace(/\s+/g, " ").toLowerCase(); o.chucNang = CHUCNANG.find(c => c && c.toLowerCase() === v) || (v === "đất ở" ? "Đất ở hiện hữu" : "Khác"); o._cn = cn[1].replace(/\s+/g, " "); }
+  const md = t.match(/m[ậa]t\s*đ[ộo][^\d\n]{0,40}?(\d{1,3}(?:[.,]\d+)?)\s*%/i); if (md) o.mdGIS = n(md[1]);
+  const tg = t.match(/t[ầa]ng\s*cao[^\d\n]{0,40}?(\d{1,2})(?:\s*(?:[-–]|đến)\s*(\d{1,2}))?/i); if (tg) o.tangGIS = tg[2] || tg[1];
+  const hs = t.match(/h[ệe]\s*s[ốo]\s*s[ửu]\s*d[ụu]ng\s*đ[ấa]t[^\d\n]{0,30}?(\d{1,2}(?:[.,]\d+)?)/i); if (hs) o.hsdGIS = n(hs[1]);
+  const lg = t.match(/l[ộo]\s*gi[ớo]i[^\d\n]{0,40}?(\d{1,3}(?:[.,]\d+)?)\s*m/i); if (lg) o.loGioi = n(lg[1]);
+  const da = t.match(/((?:đồ\s*án|quy\s*hoạch\s*(?:phân\s*khu|chi\s*tiết))[^\n]{0,140})/i);
+  const parts = [o._cn, o.mdGIS && `mật độ ≤ ${o.mdGIS}%`, o.tangGIS && `tầng cao ≤ ${o.tangGIS}`, o.hsdGIS && `HSSDĐ ${o.hsdGIS}`, o.loGioi && `lộ giới ${o.loGioi} m`, da && da[1].trim()].filter(Boolean);
+  if (parts.length) o.quyHoach = parts.join("; ").slice(0, 300);
+  delete o._cn; return o;
+}
+/* Đọc chữ từ ảnh ngay trên máy (Tesseract, tiếng Việt). Ảnh không gửi đi đâu. */
+let ocrWorker = null;
+async function ocrImages(files, msgEl) {
+  const say = t => { if (msgEl) msgEl.textContent = t; };
+  if (!window.Tesseract) { say("Đang tải bộ đọc chữ (lần đầu khoảng 10–15 MB, các lần sau nhanh)…"); await loadJs("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"); }
+  if (!ocrWorker) ocrWorker = await Tesseract.createWorker("vie", 1, { workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js", corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1", langPath: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/vie@1.0.0/4.0.0_best_int", logger: m => { if (m.status === "recognizing text") say(`Đang đọc chữ… ${Math.round(m.progress * 100)}%`); } });
+  let text = "";
+  for (const [i, f] of [...files].entries()) { say(`Đang đọc ảnh ${i + 1}/${files.length}…`); const { data } = await ocrWorker.recognize(await shrinkImg(f, 2200)); text += "\n" + data.text; }
+  return text;
+}
+async function shrinkImg(file, max) {
+  try { const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); const k = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); return await new Promise(r => c.toBlob(r, "image/jpeg", 0.9)); } catch (_) { return file; }
+}
+let gisParsed = null;
+function showGis() {
+  gisParsed = parseGIS(($("#gisBox") || {}).value || ""); const o = gisParsed, out = $("#gisOut"), msg = $("#gisMsg");
+  const names = [["chucNang", "Chức năng SDĐ"], ["mdGIS", "Mật độ tối đa %"], ["tangGIS", "Tầng cao tối đa"], ["hsdGIS", "Hệ số SDĐ"], ["loGioi", "Lộ giới (m)"], ["quyHoach", "Tóm tắt"]];
+  const got = names.filter(([k]) => o[k]);
+  if (msg) msg.textContent = got.length ? "App đọc được (anh so lại với trang GIS):" : "Chưa thấy chỉ tiêu nào. Anh chụp rõ phần bảng kết quả (chức năng, mật độ, tầng cao, lộ giới).";
+  if (out) out.innerHTML = got.length ? `<div class="scroll"><table>${got.map(([k, t]) => `<tr><th>${t}</th><td style="white-space:normal">${esc(o[k])}</td></tr>`).join("")}</table></div><button class="btn" style="width:100%;margin-top:8px" data-act="saveGis">Lưu vào căn</button>` : "";
+}
+/* Tin gốc: link Chợ Tốt trên iPhone tự nhảy vào app Chợ Tốt (không chép được SĐT).
+   x-safari-https:// buộc mở bằng Safari (iOS 17 trở lên). */
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function srcLinks(l, cls) {
+  if (!okUrl(l.link)) return "";
+  const ct = /chotot\.com/i.test(l.link);
+  if (!ct) return `<a class="${cls}" href="${esc(l.link)}" target="_blank" rel="noopener">Tin gốc</a>`;
+  const safari = isIOS ? l.link.replace(/^https?:\/\//i, "x-safari-https://") : l.link;
+  return `<a class="${cls}" href="${esc(safari)}" target="_blank" rel="noopener">Tin gốc (Safari)</a><button class="${cls}" data-act="copyTxt" data-v="${esc(l.link)}">Chép link tin</button>`;
+}
+/* Câu hỏi khách hay hỏi + gợi ý trả lời, soạn theo dữ liệu của từng căn.
+   Chỗ nào chưa có số liệu thì trả lời theo hướng hẹn kiểm tra, không khẳng định bừa. */
+function qaList(l) {
+  const P = priceOf(l), u = unit(l), m = wardMed(l), c = buildCalc(l), near = nearMoc(l), f = featsOf(l), y = yieldOf(l);
+  const ward = String(l.ward || "").replace(" (cũ)", ""), mm = me(), call = [mm.name, mm.phone].filter(Boolean).join(" - ");
+  const pct = u && m ? Math.round((u - m) / m * 100) : null, km = d => (d / 1000).toFixed(1).replace(".", ",") + " km";
+  const so = /s[ổo]\s*(h[ồo]ng|đ[ỏo])/i.test(l.legal || "");
+  const Q = [];
+  Q.push(["Giá này còn thương lượng không?", `Dạ, chủ nhà đang chào ${P ? ty(P) : "giá em sẽ báo lại"}${u ? `, tương đương khoảng ${u.toFixed(0)} triệu/m²` : ""}.${pct != null ? ` So với mặt bằng ${ward} (khoảng ${m.toFixed(0)} triệu/m²), căn này đang ${pct <= -5 ? `thấp hơn khoảng ${-pct}%, mức giá tốt trong khu vực` : pct >= 5 ? `cao hơn khoảng ${pct}%, bù lại ${[...f].slice(0, 2).join(", ").toLowerCase() || "vị trí và hiện trạng tốt"}` : "ngang mặt bằng chung"}.` : ""} Giá vẫn có biên độ thương lượng khi mình xem thực tế và thiện chí. Anh/chị xem nhà xong, em trực tiếp làm việc với chủ để có mức giá tốt nhất cho mình.`]);
+  Q.push(["Pháp lý thế nào, sổ riêng chưa?", so ? `Dạ, nhà có ${l.legal.toLowerCase()}${l.dtOdt ? `, đất ở (thổ cư) ${l.dtOdt} m²` : ""}${l.soTo ? `, tờ ${l.soTo} thửa ${l.soThua || "?"}` : ""}. Trước khi đặt cọc em gửi anh/chị bản chụp sổ để kiểm tra, và mình tra cứu tình trạng sổ tại văn phòng công chứng / văn phòng đăng ký đất đai (không thế chấp, không tranh chấp, không bị ngăn chặn) cho yên tâm tuyệt đối.` : /vi\s*b[ằa]ng|gi[ấa]y\s*tay/i.test(l.legal || "") ? `Dạ, em nói rõ để anh/chị cân nhắc: căn này là ${l.legal.toLowerCase()}, chưa có sổ riêng nên chưa sang tên ngay được và ngân hàng không cho vay. Bù lại giá thường mềm hơn nhà có sổ. Nếu anh/chị quan tâm, em kiểm tra kỹ nguồn gốc đất và khả năng ra sổ trước khi mình quyết.` : `Dạ, pháp lý hiện là ${l.legal || "chưa rõ"}. Em sẽ gửi anh/chị giấy tờ để xem trước, và kiểm tra kỹ tại văn phòng đăng ký đất đai trước khi đặt cọc.`]);
+  Q.push(["Diện tích bao nhiêu, công nhận đủ không?", `Dạ, ${l.area ? `diện tích ${l.area} m²` : "diện tích em sẽ báo theo sổ"}${l.w ? `, ngang ${l.w} m × dài ${l.l || "?"} m` : ""}${l.dtSo ? `; trên sổ ghi ${l.dtSo} m²` : ""}${l.dtOdt ? `, trong đó đất ở ${l.dtOdt} m²` : ""}${l.floors ? `. Nhà ${l.floors} tầng${l.dtSan ? `, diện tích sàn ${l.dtSan} m²` : ""}` : ""}. Khi xem nhà, em mang theo bản chụp sổ để anh/chị đối chiếu thực tế.`]);
+  Q.push(["Đường vào thế nào, xe hơi vào được không?", `Dạ, ${l.alley && l.alley !== "Chưa rõ" ? `căn này ${l.alley.toLowerCase()}` : "đường vào em sẽ quay video gửi anh/chị"}${l.ngang2 ? `, đường trước nhà rộng khoảng ${l.ngang2} m` : ""}${l.loGioi ? `, lộ giới theo quy hoạch ${l.loGioi} m` : ""}.${f.has("Ô tô vào nhà") ? " Ô tô vào tận nhà." : f.has("Hẻm xe hơi tới nhà") ? " Xe hơi tới tận cửa." : ""} Anh/chị đi xem em dẫn đúng lối vào để mình thấy thực tế.`]);
+  Q.push(["Có dính quy hoạch không?", `${l.quyHoach ? `Dạ, em đã tra trên cổng thông tin quy hoạch của Sở Quy hoạch – Kiến trúc: ${l.quyHoach}.` : `Dạ, em sẽ tra trên cổng thông tin quy hoạch của Sở Quy hoạch – Kiến trúc theo số tờ, thửa và gửi anh/chị ảnh chụp kết quả.`} Trước khi công chứng, mình có thể xin thông tin quy hoạch chính thức tại UBND phường để chắc chắn 100%.${near.length ? ` Về hạ tầng xung quanh: ${near.filter(x => x.d < 5000).slice(0, 3).map(x => `${x.name.replace(/ \(.*\)$/, "")} khoảng ${km(x.d)}`).join(", ")}.` : ""}`]);
+  if (l.type !== "Căn hộ") Q.push(["Mua về xây mới được mấy tầng?", c && c.tang ? `Dạ, theo quy định kiến trúc TP.HCM, lô ${c.S} m² được xây mật độ khoảng ${c.md}%, tức sàn trệt khoảng ${c.foot.toFixed(0)} m², cao khoảng ${c.tang} tầng, tổng sàn ước ${c.san.toFixed(0)} m². Số liệu chính xác theo giấy phép xây dựng; em có thể giới thiệu đơn vị thiết kế xin phép giúp anh/chị.` : `Dạ, số tầng phụ thuộc lộ giới và chỉ tiêu quy hoạch của ô phố. Em tra GIS và báo anh/chị mật độ, tầng cao tối đa cụ thể cho lô này.`]);
+  Q.push(["Gần tiện ích gì, cách Metro bao xa?", `Dạ, ${near.length ? near.slice(0, 4).map(x => `${x.name.replace(/ \(.*\)$/, "")} khoảng ${km(x.d)}`).join(", ") + " (đường chim bay)" : "em sẽ gửi anh/chị vị trí trên bản đồ"}${l.amen ? `. Xung quanh có ${l.amen}` : ""}. ${l.lat != null ? "Em gửi anh/chị vị trí Google Maps để mình xem đường đi cụ thể." : ""}`]);
+  Q.push(["Cho thuê được bao nhiêu?", num(l.thue) ? `Dạ, nhà đang cho thuê ${l.thue} triệu/tháng${y ? `, lợi suất khoảng ${y.toFixed(1)}%/năm trên giá mua` : ""}. Mua là có dòng tiền ngay; em gửi anh/chị hợp đồng thuê để xem thời hạn, tiền cọc.` : `Dạ, căn này hiện chưa cho thuê. Em khảo sát giá thuê các căn tương tự quanh ${ward} và báo anh/chị con số cụ thể để mình tính dòng tiền.`]);
+  Q.push(["Khu này có ngập không, an ninh thế nào?", `Dạ, ${l.rateNote ? `theo khảo sát của em: ${l.rateNote.slice(0, 160)}. ` : ""}em khuyên anh/chị xem thêm một lần vào buổi tối hoặc sau cơn mưa lớn để đánh giá thực tế; em sẵn sàng dẫn đi. Em cũng hỏi giúp hàng xóm, tổ dân phố về tình hình khu vực.`]);
+  if (l.dir) Q.push(["Nhà hướng gì?", `Dạ, nhà hướng ${l.dir}. Anh/chị cho em xin năm sinh của người đứng tên, em tham khảo thêm hướng hợp tuổi gửi anh/chị.`]);
+  Q.push(["Vay ngân hàng được không, bao nhiêu?", so ? `Dạ được. Nhà có sổ nên các ngân hàng thường cho vay đến khoảng 70% giá trị định giá, thời hạn có thể 15–25 năm (giá định giá thường thấp hơn giá mua). Em giới thiệu anh/chị cán bộ ngân hàng để định giá và báo hạn mức cụ thể trước khi đặt cọc.` : `Dạ, với pháp lý hiện tại (${l.legal || "chưa rõ"}) ngân hàng khó cho vay thế chấp chính căn này. Anh/chị cần vay thì em tư vấn căn có sổ riêng phù hợp hơn.`]);
+  Q.push(["Thuế phí sang tên ai chịu?", "Dạ, theo thông lệ: bên bán nộp thuế thu nhập cá nhân 2% giá chuyển nhượng, bên mua nộp lệ phí trước bạ 0,5%, phí công chứng tính theo biểu phí. Tuy vậy hai bên có thể thoả thuận khác và ghi rõ trong hợp đồng đặt cọc. Lúc làm thủ tục em kiểm tra lại mức thuế, phí mới nhất để anh/chị không bất ngờ."]);
+  Q.push(["Thủ tục đặt cọc, thanh toán thế nào?", "Dạ, sau khi thống nhất giá, hai bên ký hợp đồng đặt cọc (thường 5–10% giá trị), ghi rõ giá, thời hạn công chứng, ai chịu thuế phí, tình trạng nhà bàn giao. Trước khi cọc mình kiểm tra sổ, quy hoạch, tình trạng thế chấp. Công chứng xong thanh toán phần còn lại, nên chuyển khoản qua ngân hàng, rồi nộp hồ sơ sang tên. Em theo sát từng bước cho anh/chị."]);
+  Q.push(["Khi nào xem nhà được?", `Dạ, anh/chị cho em xin khung giờ thuận tiện, em hẹn chủ nhà và dẫn anh/chị đi xem ngay trong ngày.${call ? ` Anh/chị liên hệ ${call} (Zalo cùng số).` : ""}`]);
+  return Q;
+}
+function qaBlock(l) {
+  const Q = qaList(l);
+  return `<details class="more"><summary>Khách hỏi – trả lời mẫu (${Q.length} câu)</summary><p class="note">Soạn theo thông tin của căn này. Đọc lại, sửa cho đúng thực tế trước khi gửi khách.</p>${Q.map(([q, a]) => `<div class="log"><b>${esc(q)}</b><div>${esc(a)}</div><button class="btn sm ghost" style="margin-top:6px" data-act="copyTxt" data-v="${esc(a)}">Chép câu trả lời</button></div>`).join("")}</details>`;
+}
 function viewQH() {
   const l = find(L, sheet.id); if (!l) return null;
   const ward = String(l.ward || "").replace(" (cũ)", "");
   const row = (t, v) => v ? `<div class="crit"><span>${t}</span><span style="display:flex;gap:8px;align-items:center"><b>${esc(v)}</b><button class="btn sm ghost" data-act="copyTxt" data-v="${esc(v)}">Chép</button></span></div>` : "";
   let co = "";
-  if (l.lat != null) {
+  if ((l.soPts || []).length >= 3) {
+    const c = ptsCenter(l.soPts);
+    co = `<h3>Tab “Tọa độ” (VN-2000) – theo sổ</h3><p class="note">Toạ độ các góc thửa đọc từ sổ. Ô bên trái là X (số 1.1…), ô bên phải là Y (số 5…/6…). Đây là cách tra chính xác nhất.</p>
+${row("Tâm thửa X", vnNum(c.x))}${row("Tâm thửa Y", vnNum(c.y))}
+${l.soPts.map((q, i) => row("Góc " + (i + 1), vnNum(q[0]) + "  " + vnNum(q[1]))).join("")}
+<button class="btn sm ghost" data-act="copyTxt" data-v="${esc(l.soPts.map(q => vnNum(q[0]) + "\t" + vnNum(q[1])).join("\n"))}">Chép tất cả các góc</button>
+<p class="note">DT tính theo toạ độ ≈ ${ptsArea(l.soPts).toFixed(1)} m²${l.dtSo ? ` (sổ ghi ${esc(l.dtSo)} m²)` : ""}. Chênh nhiều thì app đọc sai số, anh so lại với sổ.</p>`;
+  } else if (l.lat != null) {
     const c = toVN2000(+l.lat, +l.lng), d = 2;
     const pts = [[c.x + d, c.y - d], [c.x + d, c.y + d], [c.x - d, c.y + d], [c.x - d, c.y - d]];
     co = `<h3>Tab “Tọa độ” (VN-2000)</h3><p class="note">Vị trí ghim đổi sang hệ VN-2000 (kinh tuyến trục 105°45′). Ô bên trái là X (số 1.1…/1.2…), ô bên phải là Y (số 6…). Trang cần 4 góc thì dán 4 dòng dưới, đó là một ô vuông 4 m quanh ghim.</p>
@@ -932,7 +1054,11 @@ ${pts.map((q, i) => row("Góc " + (i + 1), vnNum(q[0]) + "  " + vnNum(q[1]))).jo
 ${row("Tỉnh/Thành", "Hồ Chí Minh")}${row("Phường cũ", ward)}${row("Số tờ", l.soTo)}${row("Số thửa", l.soThua)}
 ${!l.soTo || !l.soThua ? `<p class="note">Chưa có tờ/thửa. Bấm “Sửa” ở căn → mục Thông tin sổ để dán chữ từ sổ.</p>` : ""}
 ${co}
-<h3>Ghi kết quả</h3><p class="note">Tra xong, quay lại căn, bấm “Sửa” và ghi vào ô <b>Kết quả tra quy hoạch</b> (chức năng sử dụng đất, lộ giới, đồ án…).</p>
+<h3>Đưa kết quả GIS vào app</h3><p class="note">Tra xong trên trang GIS: <b>chụp màn hình</b> bảng kết quả rồi bấm nút dưới, hoặc chép chữ kết quả dán vào ô. App tự lấy chức năng đất, mật độ, tầng cao, hệ số, lộ giới và tính lại “Xây được gì”.</p>
+<label class="btn" style="width:100%;text-align:center">📷 Chọn ảnh chụp màn hình kết quả GIS<input type="file" accept="image/*" multiple hidden data-act="ocrGis"></label>
+<textarea id="gisBox" placeholder="Hoặc dán chữ kết quả tra GIS vào đây" style="margin-top:8px"></textarea>
+<div class="row"><button class="btn sm" data-act="readGis">Đọc kết quả</button></div><div class="note" id="gisMsg"></div><div id="gisOut"></div>
+${l.quyHoach ? `<div class="note">Đang lưu: <b>${esc(l.quyHoach)}</b></div>` : ""}
 <button class="btn ghost" style="width:100%" data-act="openL" data-id="${esc(l.id)}">← Quay lại căn</button>`;
 }
 function openParsed(text) {
@@ -1015,6 +1141,8 @@ document.addEventListener("click", async e => {
     case "parseSo": { const v = ($("#soBox") || {}).value || ""; if (!v.trim()) { toast("Anh dán chữ trên sổ vào ô trước"); break; } applySo(v); break; }
     case "soClip": try { const v = await navigator.clipboard.readText(); if (v) applySo(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "quyHoach": openSheet({ kind: "QH", id: sheet.id }); break;
+    case "readGis": showGis(); break;
+    case "saveGis": { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} delete sharePrep[l.id]; openSheet({ kind: "FB", id: l.id }); prepShare(l); toast("Đã chép bài đăng"); } break; }
@@ -1111,7 +1239,17 @@ document.addEventListener("input", e => {
   if (t.dataset.val) { val[t.dataset.val] = t.value; const k = t.dataset.val, pos = t.selectionStart; renderView(); const n = document.querySelector(`[data-val="${k}"]`); if (n) { n.focus(); if (n.tagName === "INPUT") n.setSelectionRange(pos, pos); } return; }
   if (t.id === "mapSearch") { clearTimeout(drawMarkers._t); drawMarkers._t = setTimeout(() => drawMarkers(), 250); }
 });
-document.addEventListener("change", e => {
+document.addEventListener("change", async e => {
+  if (e.target.dataset && e.target.dataset.act === "ocrSo" && e.target.files.length && draft) {
+    const files = [...e.target.files], msg = $("#soMsg");
+    try { const text = await ocrImages(files, msg); if (!text.trim()) { msg.textContent = "Không đọc được chữ, anh chụp lại rõ hơn."; return; } applySo(text); } catch (err) { if (msg) msg.textContent = "Không đọc được ảnh (" + (err.message || err) + "). Kiểm tra mạng rồi thử lại, hoặc dán chữ vào ô dưới."; }
+    return;
+  }
+  if (e.target.dataset && e.target.dataset.act === "ocrGis" && e.target.files.length) {
+    const msg = $("#gisMsg");
+    try { const text = await ocrImages([...e.target.files], msg); $("#gisBox").value = text.trim(); showGis(); } catch (err) { if (msg) msg.textContent = "Không đọc được ảnh (" + (err.message || err) + ")."; }
+    return;
+  }
   const t = e.target;
   if (t.dataset.act === "addPhotos" && draft) { addPhotos([...t.files]); t.value = ""; }
   if (t.dataset.act === "setNext") { const c = find(C, sheet.id); patch("contacts", c, { nextDate: t.value }); }
