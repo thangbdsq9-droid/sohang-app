@@ -110,3 +110,16 @@ details.more{border:1px solid var(--line,#eadede);border-radius:12px;padding:10p
 details.more summary{font-weight:600;cursor:pointer;color:var(--accent,#b3203f)}
 .chips.pick{flex-wrap:wrap;overflow:visible}
 details.loc{margin:6px 0 10px}details.loc summary{cursor:pointer;color:var(--mute);font-size:14px;list-style:none}details.loc summary::-webkit-details-marker{display:none}
+
+/* Xung quanh căn */
+.ar-top{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--accent,#b5193f);color:#fff;border-radius:14px;padding:12px 14px;margin:6px 0 10px;line-height:1.35}
+.ar-top b{font-size:17px}.ar-top .ar-big{font-size:22px;white-space:nowrap}
+.ar-g{border:1px solid rgba(0,0,0,.08);border-radius:14px;padding:10px 12px;margin:8px 0;background:rgba(255,255,255,.6)}
+.ar-g.warn2{background:#fff8e6;border-color:#f2d27a}.ar-g.ok{background:#eefaf1;border-color:#b9e4c6}
+.ar-h{font-weight:700;margin-bottom:4px}
+.ar-r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-top:1px dashed rgba(0,0,0,.08)}
+.ar-r:first-of-type{border-top:0}.ar-r span{flex:1;min-width:0}.ar-r b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ar-k{font-size:12px;background:rgba(0,0,0,.07);border-radius:99px;padding:1px 8px;margin-right:2px;white-space:nowrap}
+.near-good{color:#2b8a3e}.near-bad{color:#c92a2a}
+.ar-n{font-size:13px;opacity:.7;margin-top:2px}
+@media (prefers-color-scheme:dark){.ar-g{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}.ar-g.warn2{background:rgba(242,210,122,.12)}.ar-g.ok{background:rgba(43,138,62,.15)}.ar-k{background:rgba(255,255,255,.12)}}

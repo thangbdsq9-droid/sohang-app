@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "11/12/2026 c";
+const APP_VER = "11/12/2026 d";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -1084,16 +1084,22 @@ async function loadAround(l, force) {
   arBusy.delete(l.id);
   const b3 = $("#around"); if (b3 && sheet && sheet.id === l.id) b3.outerHTML = aroundBlock(l);
 }
-const AR_G = [["duong", "Đường lớn gần nhất", 1000], ["xay", "Công trình đang xây, tuyến quy hoạch", 2000], ["truong", "Trường học", 1500], ["yte", "Bệnh viện, phòng khám", 1500], ["mua", "Chợ, siêu thị, TTTM", 1500], ["cv", "Công viên", 1200], ["luuy", "Cần lưu ý (nghĩa trang, mộ, chùa, nhà thờ, đình, miếu)", 1000]];
+const AR_G = [["duong", "🛣️", "Đường lớn", 1000, 5], ["xay", "🏗️", "Đang xây, quy hoạch", 2000, 4], ["truong", "🏫", "Trường học", 1500, 5], ["yte", "🏥", "Bệnh viện, phòng khám", 1500, 4], ["mua", "🛒", "Chợ, siêu thị, TTTM", 1500, 4], ["cv", "🌳", "Công viên", 1200, 3], ["luuy", "⚠️", "Cần lưu ý: nghĩa trang, mộ, chùa, nhà thờ, đình, miếu", 1000, 8]];
 const mS = d => d < 1000 ? `${d} m` : (d / 1000).toFixed(1).replace(".", ",") + " km";
 function aroundBlock(l) {
   if (l.lat == null) return `<div id="around"><h3>Xung quanh căn</h3><div class="warn">Căn này chưa ghim vị trí nên chưa xem được đường lớn, trường, bệnh viện, chùa, nghĩa trang xung quanh. Bấm <b>Sửa</b> → <b>Ghim trên bản đồ</b> (hoặc chụp ảnh sổ có bảng toạ độ) rồi lưu.</div></div>`;
   const c = arGet(l);
   if (!c) { setTimeout(() => loadAround(l), 50); return `<div id="around"><h3>Xung quanh căn</h3><p class="note">Đang quét…</p></div>`; }
-  const by = g => c.items.filter(x => x.g === g);
-  const rows = AR_G.map(([g, t, lim]) => { const xs = by(g).filter(x => x.d <= lim).slice(0, g === "duong" ? 5 : 8); if (!xs.length) return g === "luuy" ? `<tr><th>${t}</th><td>Không thấy trong 1 km (theo dữ liệu bản đồ)</td></tr>` : ""; return `<tr><th>${t}</th><td style="white-space:normal">${xs.map(x => `${g === "luuy" && x.d < 200 ? "⚠️ " : ""}${x.kind && x.named && !norm(x.name).includes(norm(x.kind)) ? esc(x.kind) + " " : ""}${esc(x.name)} <b>${mS(x.d)}</b>`).join("<br>")}</td></tr>`; }).join("");
+  const key = x => norm(String(x.name).replace(/^(đường|phố)\s+/i, "").replace(/\s*\(.*\)$/, ""));
+  const by = g => { const seen = new Set(); return c.items.filter(x => x.g === g && !seen.has(key(x)) && seen.add(key(x))); };
+  const lbl = x => `${x.kind && x.named && !norm(x.name).includes(norm(x.kind)) ? `<span class="ar-k">${esc(x.kind)}</span> ` : ""}${esc(x.name)}`;
+  const rows = AR_G.map(([g, ic, t, lim, n]) => {
+    const all = by(g).filter(x => x.d <= lim), xs = all.slice(0, n);
+    if (!xs.length) return g === "luuy" ? `<div class="ar-g ok"><div class="ar-h">✅ Không thấy nghĩa trang, chùa, đình, miếu trong 1 km</div><div class="ar-n">Theo dữ liệu bản đồ, anh nhìn thêm thực tế khi khảo sát.</div></div>` : "";
+    return `<div class="ar-g ${g === "luuy" ? "warn2" : ""}"><div class="ar-h">${ic} ${t}</div>${xs.map(x => `<div class="ar-r"><span>${lbl(x)}</span><b class="${g === "luuy" ? (x.d < 200 ? "near-bad" : "") : x.d < 300 ? "near-good" : ""}">${mS(x.d)}</b></div>`).join("")}${all.length > n ? `<div class="ar-n">và ${all.length - n} nơi khác</div>` : ""}</div>`;
+  }).join("");
   const main = c.items.filter(x => x.g === "duong" && /^(motorway|trunk|primary|secondary)$/.test(x.cls || ""))[0];
-  return `<div id="around"><h3>Xung quanh căn</h3>${main ? `<div class="note" style="font-size:15px">Cách trục đường chính gần nhất: <b>${esc(main.name)} ${mS(main.d)}</b>${main.d < 30 ? " (sát mặt đường)" : ""}</div>` : ""}<div class="scroll"><table>${rows}</table></div>
+  return `<div id="around"><h3>Xung quanh căn</h3>${main ? `<div class="ar-top"><span>Ra trục đường chính<br><b>${esc(main.name)}</b></span><b class="ar-big">${main.d < 30 ? "Mặt đường" : mS(main.d)}</b></div>` : ""}${rows}
 <div class="row"><button class="btn sm ghost" data-act="arAmen" data-id="${esc(l.id)}">Đưa vào ô Tiện ích</button><button class="btn sm ghost" data-act="arScan" data-id="${esc(l.id)}">Quét lại</button></div>
 <p class="note">Khoảng cách đường chim bay từ ghim. Dữ liệu OpenStreetMap (cộng đồng đóng góp) nên có thể thiếu, nhất là mộ lẻ trong khu dân cư, miếu nhỏ: khi khảo sát anh nhìn thêm thực tế. Quét ngày ${esc(fmtD(new Date(c.t).toISOString().slice(0, 10)))}.</p></div>`;
 }
