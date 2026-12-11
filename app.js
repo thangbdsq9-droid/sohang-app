@@ -1092,7 +1092,8 @@ function aroundBlock(l) {
   if (!c) { setTimeout(() => loadAround(l), 50); return `<div id="around"><h3>Xung quanh căn</h3><p class="note">Đang quét…</p></div>`; }
   const by = g => c.items.filter(x => x.g === g);
   const rows = AR_G.map(([g, t, lim]) => { const xs = by(g).filter(x => x.d <= lim).slice(0, g === "duong" ? 5 : 8); if (!xs.length) return g === "luuy" ? `<tr><th>${t}</th><td>Không thấy trong 1 km (theo dữ liệu bản đồ)</td></tr>` : ""; return `<tr><th>${t}</th><td style="white-space:normal">${xs.map(x => `${g === "luuy" && x.d < 200 ? "⚠️ " : ""}${x.kind && x.named && !norm(x.name).includes(norm(x.kind)) ? esc(x.kind) + " " : ""}${esc(x.name)} <b>${mS(x.d)}</b>`).join("<br>")}</td></tr>`; }).join("");
-  return `<div id="around"><h3>Xung quanh căn</h3><div class="scroll"><table>${rows}</table></div>
+  const main = c.items.filter(x => x.g === "duong" && /^(motorway|trunk|primary|secondary)$/.test(x.cls || ""))[0];
+  return `<div id="around"><h3>Xung quanh căn</h3>${main ? `<div class="note" style="font-size:15px">Cách trục đường chính gần nhất: <b>${esc(main.name)} ${mS(main.d)}</b>${main.d < 30 ? " (sát mặt đường)" : ""}</div>` : ""}<div class="scroll"><table>${rows}</table></div>
 <div class="row"><button class="btn sm ghost" data-act="arAmen" data-id="${esc(l.id)}">Đưa vào ô Tiện ích</button><button class="btn sm ghost" data-act="arScan" data-id="${esc(l.id)}">Quét lại</button></div>
 <p class="note">Khoảng cách đường chim bay từ ghim. Dữ liệu OpenStreetMap (cộng đồng đóng góp) nên có thể thiếu, nhất là mộ lẻ trong khu dân cư, miếu nhỏ: khi khảo sát anh nhìn thêm thực tế. Quét ngày ${esc(fmtD(new Date(c.t).toISOString().slice(0, 10)))}.</p></div>`;
 }
@@ -1100,7 +1101,8 @@ function aroundBlock(l) {
 function arLine(l) {
   const c = l.lat != null && arGet(l); if (!c) return "";
   const pick = (g, n, lim) => c.items.filter(x => x.g === g && x.d <= lim).slice(0, n);
-  const xs = [...pick("duong", 2, 800), ...pick("truong", 2, 1000), ...pick("yte", 1, 1500), ...pick("mua", 2, 1200), ...pick("cv", 1, 1000)];
+  const xs = [...c.items.filter(x => x.g === "duong" && /^(motorway|trunk|primary|secondary)$/.test(x.cls || "") && x.d <= 1500).slice(0, 1), ...pick("duong", 2, 800), ...pick("truong", 2, 1000), ...pick("yte", 1, 1500), ...pick("mua", 2, 1200), ...pick("cv", 1, 1000)];
+  const seen = new Set(); xs.splice(0, xs.length, ...xs.filter(x => !seen.has(x.name) && seen.add(x.name)));
   return xs.length ? xs.map(x => `${x.g === "duong" && !/^đường/i.test(x.name) ? "đường " : ""}${x.name} ${mS(x.d)}`).join(", ") : "";
 }
 function viewQH() {
