@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "14/12/2026 c";
+const APP_VER = "14/12/2026 d";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -987,6 +987,49 @@ async function shrinkImg(file, max) {
   try { const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); const k = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); return await new Promise(r => c.toBlob(r, "image/jpeg", 0.9)); } catch (_) { return file; }
 }
 let gisParsed = null;
+/* Tra GIS tự động: gọi thẳng cổng dữ liệu công khai mà trang GIS Sở QH-KT dùng (api-gisxaydung.tphcm.gov.vn).
+   B1: có ghim → hỏi thửa đất tại điểm đó (lấy tờ, thửa, DT, OBJECTID). B2: hỏi thông tin quy hoạch theo OBJECTID,
+   hoặc theo các góc toạ độ sổ (VN-2000, [Y, X] như ô "Tọa độ" của trang GIS). Không chạy được thì anh tra tay như cũ. */
+const GIS_API = "https://api-gisxaydung.tphcm.gov.vn";
+async function gisAuto(l) {
+  const msg = $("#gisMsg"), say = t => { if (msg) msg.textContent = t; };
+  let oid = null, parcel = null, info = null;
+  try {
+    if (l.lat != null) {
+      say("Đang tìm thửa đất tại vị trí ghim…");
+      const q = new URLSearchParams({ where: "1=1", geometry: JSON.stringify({ x: +l.lng, y: +l.lat, spatialReference: { wkid: 4326 } }), geometryType: "esriGeometryPoint", spatialRel: "esriSpatialRelIntersects", inSR: 4326, outSR: 4326, outFields: "*", returnGeometry: "false", f: "json" });
+      const r = await fetch(GIS_API + "/rest/thua-dat/query?" + q); if (!r.ok) throw new Error("GIS trả lỗi " + r.status);
+      const f = ((await r.json()).features || [])[0]; parcel = f && f.attributes;
+      if (parcel) oid = parcel.OBJECTID;
+    }
+    const paths = (l.soPts || []).length >= 3 ? l.soPts.map(q => [q[1], q[0]]) : undefined;
+    if (oid == null && !paths) { say("Không thấy thửa đất tại điểm ghim. Anh ghim đúng nóc nhà rồi thử lại, hoặc chụp sổ có bảng toạ độ."); return; }
+    say("Đang lấy thông tin quy hoạch…");
+    const r2 = await fetch(GIS_API + "/thong-tin-quy-hoach/dnm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(paths && !oid ? { paths } : { objectId: oid }) });
+    if (!r2.ok) throw new Error("GIS trả lỗi " + r2.status);
+    info = await r2.json();
+  } catch (e) {
+    say(`Chưa tra tự động được (${e.message === "Failed to fetch" || e.name === "TypeError" ? "trang GIS không cho app gọi trực tiếp" : e.message}). Anh bấm “Mở trang GIS” để tra tay, rồi chụp màn hình kết quả đưa vào app.`); return;
+  }
+  const P = parcel ? { soTo: parcel.SoTo ?? parcel.soTo, soThua: parcel.SoThua ?? parcel.soThua, dt: parcel.DienTich ?? parcel.dienTich } : {};
+  const lines = [], rows = [];
+  for (const it of Array.isArray(info) ? info : info ? [info] : []) for (const da of it.doAns || [{ phanKhuChucNangs: [it] }]) {
+    const ten = Object.entries(da).find(([k, v]) => /^ten/i.test(k) && typeof v === "string")?.[1] || "";
+    for (const pk of da.phanKhuChucNangs || []) {
+      const v = k => pk[k] ?? pk[k[0].toUpperCase() + k.slice(1)];
+      const cn = v("mucDichSuDungDat"), md = v("matDoXayDungTrungBinh") ?? v("matDoXayDung"), tc = v("tangCaoXayDung"), hs = v("heSoSuDungDat");
+      if (!lines.length) { if (cn) lines.push("Chức năng sử dụng đất: " + cn); if (md != null) lines.push("Mật độ xây dựng tối đa: " + md + "%"); if (tc != null) lines.push("Tầng cao tối đa: " + tc + " tầng"); if (hs != null) lines.push("Hệ số sử dụng đất: " + hs); }
+      rows.push([ten, cn, v("kyHieuLoDat"), md, tc, hs, v("dienTich")]);
+    }
+  }
+  const box = $("#gisBox"); if (box) box.value = lines.join("\n");
+  if (lines.length) showGis(); else say("Đã gọi được GIS nhưng chưa thấy chỉ tiêu quy hoạch cho thửa này. Anh mở trang GIS để xem bản đồ.");
+  if (P.soTo && P.soThua) { if (gisParsed) Object.assign(gisParsed, { soTo: String(P.soTo), soThua: String(P.soThua) }); }
+  const out = $("#gisAuto");
+  if (out) out.innerHTML = (P.soTo ? `<div class="note">Thửa tại điểm ghim: tờ <b>${esc(P.soTo)}</b>, thửa <b>${esc(P.soThua)}</b>${P.dt ? `, DT ${esc((+P.dt).toFixed(1))} m²` : ""}.</div>` : "")
+    + (rows.length ? `<div class="scroll"><table><tr><th>Đồ án</th><th>Chức năng</th><th>Ô</th><th>MĐ %</th><th>Tầng</th><th>HSSDĐ</th></tr>${rows.slice(0, 8).map(r => `<tr>${r.slice(0, 6).map(x => `<td style="white-space:normal">${esc(x ?? "")}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Số liệu từ cổng GIS Sở QH-KT, chỉ để tham khảo. Trước khi chốt cọc, xin thông tin quy hoạch chính thức.</p>` : "")
+    + `<details><summary class="note">Dữ liệu gốc (gửi em nếu sai)</summary><textarea readonly style="min-height:120px">${esc(JSON.stringify({ parcel, info }).slice(0, 6000))}</textarea></details>`;
+}
 function showGis() {
   gisParsed = parseGIS(($("#gisBox") || {}).value || ""); const o = gisParsed, out = $("#gisOut"), msg = $("#gisMsg");
   const names = [["chucNang", "Chức năng SDĐ"], ["mdGIS", "Mật độ tối đa %"], ["tangGIS", "Tầng cao tối đa"], ["hsdGIS", "Hệ số SDĐ"], ["loGioi", "Lộ giới (m)"], ["quyHoach", "Tóm tắt"]];
@@ -1177,6 +1220,7 @@ ${pts.map((q, i) => row("Góc " + (i + 1), vnNum(q[0]) + "  " + vnNum(q[1]))).jo
 ${row("Tỉnh/Thành", "Hồ Chí Minh")}${row("Phường cũ", ward)}${row("Số tờ", l.soTo)}${row("Số thửa", l.soThua)}
 ${!l.soTo || !l.soThua ? `<p class="note">${quick ? "Chưa có tờ/thửa. Có sổ thì bấm “Chụp / chọn ảnh sổ” ở trên." : "Chưa có tờ/thửa. Bấm “Sửa” ở căn → mục Thông tin sổ để dán chữ từ sổ."}</p>` : ""}
 ${co}
+<button class="btn" style="width:100%;margin-bottom:6px" data-act="gisAuto">⚡ Tra GIS tự động (theo ghim / toạ độ sổ)</button><div id="gisAuto"></div>
 <h3>Đưa kết quả GIS vào app</h3><p class="note">Tra xong trên trang GIS: <b>chụp màn hình</b> bảng kết quả rồi bấm nút dưới, hoặc chép chữ kết quả dán vào ô. App tự lấy chức năng đất, mật độ, tầng cao, hệ số, lộ giới và tính lại “Xây được gì”.</p>
 <label class="btn" style="width:100%;text-align:center">📷 Chọn ảnh chụp màn hình kết quả GIS<input type="file" accept="image/*" multiple hidden data-act="ocrGis"></label>
 <textarea id="gisBox" placeholder="Hoặc dán chữ kết quả tra GIS vào đây" style="margin-top:8px"></textarea>
@@ -1274,6 +1318,7 @@ document.addEventListener("click", async e => {
     case "soClip": try { const v = await navigator.clipboard.readText(); if (v) applySo(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "quyHoach": openSheet({ kind: "QH", id: sheet.id }); break;
     case "readGis": showGis(); break;
+    case "gisAuto": { const l = sheet.id === "_quick" ? QT : find(L, sheet.id); if (l) gisAuto(l); break; }
     case "shareVid": {
       const l = find(L, sheet.id), v = l && (l.videos || [])[+a.dataset.i]; if (!v) break;
       const f = vidFiles[v.path]; navigator.clipboard?.writeText(ttText(l)).catch(() => {});
