@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "14/12/2026";
+const APP_VER = "14/12/2026 b";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -602,7 +602,9 @@ function viewStat() {
 }
 function viewData() {
   return `<h3>Nhập dữ liệu</h3><p class="note">Chọn file .json (ví dụ file dữ liệu cũ em gửi). Căn đã có trong app sẽ được bỏ qua, giữ nguyên đánh giá, ảnh, nhật ký của anh.</p>
-<input type="file" id="importFile" accept=".json,application/json"><div class="note" id="importMsg">${esc(importMsg)}</div>
+<input type="file" id="importFile" accept=".json,application/json">
+<details class="paste"><summary>Hoặc dán danh sách tin (chữ bắt đầu bằng { … ) từ Claude trên máy tính</summary><textarea id="importText" placeholder='{"listings":[ … ]}'></textarea><div class="row"><button class="btn sm" data-act="importPaste">Nhập danh sách</button><button class="btn sm ghost" data-act="importClip">Dán từ bộ nhớ rồi nhập</button></div></details>
+<div class="note" id="importMsg">${esc(importMsg)}</div>
 <h3>Xuất dữ liệu</h3><div class="row"><button class="btn ghost" data-act="exportCsv">Xuất Excel (CSV)</button><button class="btn ghost" data-act="exportKml">Xuất Google My Maps (KML)</button><button class="btn ghost" data-act="exportJson">Sao lưu (JSON)</button></div>
 <h3>Cập nhật app</h3><p class="note">Bản đang dùng: <b>${APP_VER}</b>. Bấm nút dưới để tải bản mới nhất (dữ liệu giữ nguyên).</p><button class="btn ghost" data-act="appReload">Cập nhật app ngay</button>
 <h3>Tài khoản</h3><p class="note">${esc(user && user.email)}${store.kind === "local" ? " · chưa đồng bộ, chỉ lưu trên máy này" : " · dữ liệu đồng bộ trên mọi máy anh đăng nhập"}</p>
@@ -1263,6 +1265,12 @@ document.addEventListener("click", async e => {
       break;
     }
     case "delVid": { const l = find(L, sheet.id), i = +a.dataset.i, v = l && (l.videos || [])[i]; if (!v || !confirm("Xoá video này khỏi căn?")) break; patch("listings", l, { videos: l.videos.filter((_, j) => j !== i) }); store.delPhoto(v.path); delete vidFiles[v.path]; renderSheet(); toast("Đã xoá video"); break; }
+    case "importPaste": case "importClip": {
+      let t = act === "importClip" ? await navigator.clipboard.readText().catch(() => "") : ($("#importText") || {}).value || "";
+      t = String(t).replace(/^[\s\S]*?(?=[{[])/, "").replace(/```\s*$/, "").trim();
+      if (!t) { toast(act === "importClip" ? "Máy không cho đọc bộ nhớ, anh giữ ngón tay vào ô rồi Dán" : "Anh dán danh sách vào ô trước"); break; }
+      await importJson(new File([t], "dan.json", { type: "application/json" })); break;
+    }
     case "arScan": { const l = find(L, id); if (l) loadAround(l, true); break; }
     case "arAmen": { const l = find(L, id), t = l && arLine(l); if (!t) { toast("Chưa có tiện ích nào để thêm"); break; } patch("listings", l, { amen: [l.amen, "Gần " + t].filter(Boolean).join("; ").slice(0, 400) }); toast("Đã thêm vào ô Tiện ích"); renderSheet(); break; }
     case "saveGis": { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
@@ -1397,10 +1405,12 @@ async function importJson(file) {
       if (p.url.startsWith("data:")) { const b = await (await fetch(p.url)).blob(); return store.upload(b); }
       if (p.path && p.path.startsWith("idb:")) p.path = null;
       return p; };
-    const have = new Set([...L, ...S, ...C].map(x => x.id)); let skip = 0, fixed = 0;
+    const have = new Set([...L, ...S, ...C].map(x => x.id)), links = new Set(L.map(x => x.link).filter(Boolean)); let skip = 0, fixed = 0;
     const put = async (colName, arr) => { for (const o of arr || []) { const { id, ...d } = o;
         if (id && have.has(id) && o.photosFix && colName === "listings") { const ex = find(L, id); if (ex) { const mine = (ex.photos || []).filter(p => p && p.path && p.path.startsWith("idb:")); const inc = (await Promise.all((d.photos || []).map(fix))).filter(p => p.url || p.path); patch("listings", ex, { photos: [...inc, ...mine], hidden: ex.hidden || [] }); fixed++; } continue; }
         if (id && have.has(id)) { skip++; continue; }
+        if (colName === "listings" && d.link && links.has(d.link)) { skip++; continue; }
+        if (colName === "listings" && !d.updated) { Object.assign(d, { ...blankL(), alley: "Chưa rõ", legal: "Khác", ownerType: "Chưa rõ", src: "Khác", ...d }); if (typeof d.ask === "string") d.ask = d.ask.replace(",", "."); if (d.link) links.add(d.link); }
         delete d.photosFix; if (d.photos) d.photos = (await Promise.all(d.photos.map(fix))).filter(p => p.url || p.path); store.save(colName, id || null, d, onErr); n++; } };
     if (j.me && typeof j.me === "object") { try { localStorage.sohang_me = JSON.stringify({ ...me(), ...j.me }); } catch (_) {} }
     if (Array.isArray(j)) await put("listings", j); else { await put("listings", j.listings); await put("spots", j.spots); await put("contacts", j.contacts); }
