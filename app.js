@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "14/12/2026 b";
+const APP_VER = "14/12/2026 c";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -483,7 +483,7 @@ ${sug.length ? `<h3>Đầu chủ trong kho chưa có trong danh bạ (${sug.leng
 let toolTab = "calc", importMsg = "";
 function viewTools() {
   const tabs = [["calc", "Tính giá"], ["val", "So sánh giá"], ["fb", "Zalo & Facebook"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
-  return `<h2>Công cụ</h2><div class="seg">${tabs.map(([k, t]) => `<button class="${toolTab === k ? "on" : ""}" data-act="toolTab" data-v="${k}">${t}</button>`).join("")}</div>
+  return `<h2>Công cụ</h2><button class="btn" style="width:100%;margin-bottom:10px" data-act="quickQH">🔎 Tra quy hoạch nhanh (đứng tại lô đất / ảnh sổ)</button><div class="seg">${tabs.map(([k, t]) => `<button class="${toolTab === k ? "on" : ""}" data-act="toolTab" data-v="${k}">${t}</button>`).join("")}</div>
 ${toolTab === "calc" ? viewCalc() : toolTab === "val" ? viewVal() : toolTab === "fb" ? viewFb() : toolTab === "stat" ? viewStat() : viewData()}`;
 }
 /* ---------- Tính giá nhà, đất (phương pháp chi phí) ----------
@@ -1142,8 +1142,16 @@ async function addVideo(file, l) {
     try { const e = await navigator.storage.estimate(); if (e.quota && e.usage / e.quota > 0.8) toast(`Bộ nhớ app đã dùng ${mb(e.usage)} / ${mb(e.quota)}. Nên xoá bớt video cũ.`, 6000); } catch (_) {}
   } catch (e) { if (msg) msg.textContent = "Không lưu được video (" + (e.message || e) + "). Có thể máy hết chỗ trống."; }
 }
+let QT = null;
+function quickHead(l) {
+  return `<h2>Tra quy hoạch nhanh</h2><p class="note">Đứng ngay tại lô đất rồi bấm lấy vị trí, hoặc chụp sổ có <b>bảng toạ độ</b>. Không cần tạo căn trước.</p>
+<div class="row"><button class="btn sm" data-act="quickGps">📍 Lấy vị trí tôi đang đứng</button><label class="btn sm ghost" style="text-align:center">📷 Chụp / chọn ảnh sổ<input type="file" accept="image/*" multiple hidden data-act="ocrSoQ"></label></div>
+<div class="note" id="soMsg">${l.lat != null ? (l.acc ? `Đã lấy vị trí GPS (sai số khoảng ${Math.round(l.acc)} m). Đứng sát lô đất, ngoài trời để chính xác hơn.` : "Đã ghim theo toạ độ sổ.") : ""}</div>
+${l.lat != null ? `<a class="btn sm ghost" style="width:100%;margin:6px 0" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+l.lat},${+l.lng}">Xem điểm này trên Google Maps</a><button class="btn" style="width:100%;margin-bottom:6px" data-act="quickSave">➕ Lưu thành căn mới trong kho</button>` : ""}`;
+}
 function viewQH() {
-  const l = find(L, sheet.id); if (!l) return null;
+  const quick = sheet.id === "_quick";
+  const l = quick ? (QT = QT || { id: "_quick" }) : find(L, sheet.id); if (!l) return null;
   const ward = String(l.ward || "").replace(" (cũ)", "");
   const row = (t, v) => v ? `<div class="crit"><span>${t}</span><span style="display:flex;gap:8px;align-items:center"><b>${esc(v)}</b><button class="btn sm ghost" data-act="copyTxt" data-v="${esc(v)}">Chép</button></span></div>` : "";
   let co = "";
@@ -1162,18 +1170,28 @@ ${row("X (Bắc)", vnNum(c.x))}${row("Y (Đông)", vnNum(c.y))}
 ${pts.map((q, i) => row("Góc " + (i + 1), vnNum(q[0]) + "  " + vnNum(q[1]))).join("")}
 <p class="note">Ghim lệch thì kết quả lệch theo. Ghim đúng nóc nhà (dùng ảnh vệ tinh) để tra chính xác.</p>`;
   } else co = `<div class="warn">Căn chưa ghim vị trí nên chưa có tọa độ VN-2000. Anh ghim vị trí trước, hoặc tra bằng tab “Số thửa đất”.</div>`;
-  return `<h2>Tra quy hoạch</h2><div class="meta">${esc(l.addr || "")}</div>
+  if (quick && l.lat == null && !(l.soTo && l.soThua)) return quickHead(l);
+  return `${quick ? quickHead(l) : `<h2>Tra quy hoạch</h2><div class="meta">${esc(l.addr || "")}</div>`}
 <a class="btn" style="width:100%;margin:12px 0" href="${esc(QH_URL)}" target="_blank" rel="noopener">Mở trang GIS Sở Quy hoạch – Kiến trúc</a>
 <h3>Tab “Số thửa đất”</h3>
 ${row("Tỉnh/Thành", "Hồ Chí Minh")}${row("Phường cũ", ward)}${row("Số tờ", l.soTo)}${row("Số thửa", l.soThua)}
-${!l.soTo || !l.soThua ? `<p class="note">Chưa có tờ/thửa. Bấm “Sửa” ở căn → mục Thông tin sổ để dán chữ từ sổ.</p>` : ""}
+${!l.soTo || !l.soThua ? `<p class="note">${quick ? "Chưa có tờ/thửa. Có sổ thì bấm “Chụp / chọn ảnh sổ” ở trên." : "Chưa có tờ/thửa. Bấm “Sửa” ở căn → mục Thông tin sổ để dán chữ từ sổ."}</p>` : ""}
 ${co}
 <h3>Đưa kết quả GIS vào app</h3><p class="note">Tra xong trên trang GIS: <b>chụp màn hình</b> bảng kết quả rồi bấm nút dưới, hoặc chép chữ kết quả dán vào ô. App tự lấy chức năng đất, mật độ, tầng cao, hệ số, lộ giới và tính lại “Xây được gì”.</p>
 <label class="btn" style="width:100%;text-align:center">📷 Chọn ảnh chụp màn hình kết quả GIS<input type="file" accept="image/*" multiple hidden data-act="ocrGis"></label>
 <textarea id="gisBox" placeholder="Hoặc dán chữ kết quả tra GIS vào đây" style="margin-top:8px"></textarea>
 <div class="row"><button class="btn sm" data-act="readGis">Đọc kết quả</button></div><div class="note" id="gisMsg"></div><div id="gisOut"></div>
 ${l.quyHoach ? `<div class="note">Đang lưu: <b>${esc(l.quyHoach)}</b></div>` : ""}
-<button class="btn ghost" style="width:100%" data-act="openL" data-id="${esc(l.id)}">← Quay lại căn</button>`;
+${quick ? (l.lat != null ? mocBlock(l) + aroundBlock(l) : "") : `<button class="btn ghost" style="width:100%" data-act="openL" data-id="${esc(l.id)}">← Quay lại căn</button>`}`;
+}
+function quickSo(text) {
+  const o = parseSo(text), pts = parseSoPts(text), q = QT = QT || { id: "_quick" }, got = [];
+  for (const k of ["soTo", "soThua", "dtSo", "dtOdt", "soAddr", "mucDich", "thoiHan"]) if (o[k]) q[k] = o[k];
+  if (q.soTo) got.push("tờ " + q.soTo); if (q.soThua) got.push("thửa " + q.soThua); if (q.dtSo) got.push("DT " + q.dtSo + " m²");
+  if (o.soAddr) { q.addr = o.soAddr; const w = WARDS.slice(0, 5).find(w => norm(o.soAddr).includes(norm(w.replace(" (cũ)", "")))); if (w) q.ward = w; }
+  if (pts.length >= 3) { q.soPts = pts; const c = ptsCenter(pts), w = fromVN2000(c.x, c.y); q.lat = +w.lat.toFixed(6); q.lng = +w.lng.toFixed(6); q.acc = 0; got.push(pts.length + " góc toạ độ"); }
+  renderSheet();
+  const m = $("#soMsg"); if (m) m.textContent = got.length ? "Đọc được: " + got.join(", ") + ". Anh so lại với sổ." + (pts.length < 3 ? " Chưa thấy bảng toạ độ, anh chụp thêm trang sơ đồ thửa đất hoặc bấm lấy vị trí." : "") : "Chưa đọc được. Anh chụp thẳng, đủ sáng trang có “Thửa đất số” và bảng toạ độ.";
 }
 function openParsed(text) {
   const d = parsePost(text);
@@ -1273,7 +1291,10 @@ document.addEventListener("click", async e => {
     }
     case "arScan": { const l = find(L, id); if (l) loadAround(l, true); break; }
     case "arAmen": { const l = find(L, id), t = l && arLine(l); if (!t) { toast("Chưa có tiện ích nào để thêm"); break; } patch("listings", l, { amen: [l.amen, "Gần " + t].filter(Boolean).join("; ").slice(0, 400) }); toast("Đã thêm vào ô Tiện ích"); renderSheet(); break; }
-    case "saveGis": { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
+    case "quickQH": QT = { id: "_quick" }; openSheet({ kind: "QH", id: "_quick" }); break;
+    case "quickGps": locate((pos, acc) => { QT = { ...(QT || { id: "_quick" }), lat: +pos.lat.toFixed(6), lng: +pos.lng.toFixed(6), acc }; delete QT.soPts; if (sheet && sheet.id === "_quick") renderSheet(); }); break;
+    case "quickSave": { const q = QT || {}; const { id, acc, ...f } = q; draft = { ...blankL(), alley: "Chưa rõ", legal: "Khác", ownerType: "Chưa rõ", ...f, approx: false }; openSheet({ kind: "editL" }); toast("Anh điền giá, loại hẻm… rồi Lưu."); break; }
+    case "saveGis": if (sheet.id === "_quick") { if (gisParsed) Object.assign(QT, gisParsed); toast("Đã ghi kết quả. Bấm “Lưu thành căn mới” để giữ lại."); renderSheet(); break; } { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} delete sharePrep[l.id]; openSheet({ kind: "FB", id: l.id }); prepShare(l); toast("Đã chép bài đăng"); } break; }
@@ -1374,6 +1395,11 @@ document.addEventListener("change", async e => {
   if (e.target.dataset && e.target.dataset.act === "ocrSo" && e.target.files.length && draft) {
     const files = [...e.target.files], msg = $("#soMsg");
     try { const text = await ocrImages(files, msg); if (!text.trim()) { msg.textContent = "Không đọc được chữ, anh chụp lại rõ hơn."; return; } applySo(text); } catch (err) { if (msg) msg.textContent = "Không đọc được ảnh (" + (err.message || err) + "). Kiểm tra mạng rồi thử lại, hoặc dán chữ vào ô dưới."; }
+    return;
+  }
+  if (e.target.dataset && e.target.dataset.act === "ocrSoQ" && e.target.files.length) {
+    const msg = $("#soMsg");
+    try { const text = await ocrImages([...e.target.files], msg); if (!text.trim()) { msg.textContent = "Không đọc được chữ, anh chụp lại rõ hơn."; return; } quickSo(text); } catch (err) { if (msg) msg.textContent = "Không đọc được ảnh (" + (err.message || err) + "). Kiểm tra mạng rồi thử lại."; }
     return;
   }
   if (e.target.dataset && e.target.dataset.act === "ocrGis" && e.target.files.length) {

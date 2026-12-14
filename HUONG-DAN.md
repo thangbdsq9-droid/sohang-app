@@ -74,3 +74,4 @@ Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công c�
 | Tin gốc Chợ Tốt | Trên iPhone, nút **Tin gốc (Safari)** mở tin bằng Safari thay vì app Chợ Tốt, để bấm hiện số và chép SĐT (cần iOS 17 trở lên). Không mở được thì bấm **Chép link tin** rồi dán vào Safari. |
 | So sánh giá | Vào **Công cụ → Định giá**. App so sánh đơn giá/m² các căn cùng đường hoặc cùng phường và cùng loại hẻm, rồi đưa ra khoảng giá. |
 | Xuất dữ liệu | Xuất Excel (CSV), xuất Google My Maps (KML), hoặc sao lưu (JSON). |
+| Tra quy hoạch nhanh | Công cụ → **🔎 Tra quy hoạch nhanh**. Đứng tại lô đất bấm **Lấy vị trí tôi đang đứng**, hoặc **Chụp ảnh sổ** có bảng toạ độ. App ra toạ độ VN-2000, tờ/thửa để dán vào trang GIS, kèm đường lớn, trường, chùa, nghĩa trang quanh đó. Bấm **Lưu thành căn mới** để giữ lại. |
