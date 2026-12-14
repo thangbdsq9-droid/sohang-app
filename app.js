@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "14/12/2026 d";
+const APP_VER = "14/12/2026 e";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -991,6 +991,46 @@ let gisParsed = null;
    B1: có ghim → hỏi thửa đất tại điểm đó (lấy tờ, thửa, DT, OBJECTID). B2: hỏi thông tin quy hoạch theo OBJECTID,
    hoặc theo các góc toạ độ sổ (VN-2000, [Y, X] như ô "Tọa độ" của trang GIS). Không chạy được thì anh tra tay như cũ. */
 const GIS_API = "https://api-gisxaydung.tphcm.gov.vn";
+/* File Excel toạ độ cho nút "Tải tệp tin toạ độ lên từ máy" của trang GIS: sheet đầu, dòng tiêu đề lng | lat,
+   cột lng = X (1.1…/1.2…), cột lat = Y (5…/6…), đúng như file mẫu của trang. Tự đóng gói .xlsx (zip không nén). */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (const x of b) c = CRC_T[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [name, text] of files) {
+    const nb = enc.encode(name), db = enc.encode(text), c = crc32(db);
+    const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0)];
+    parts.push(new Uint8Array(head), nb, db);
+    cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += head.length + nb.length + db.length;
+  }
+  const cs = cen.reduce((a, b) => a + b.length, 0);
+  return new Blob([...parts, ...cen, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cs), ...u32(off), ...u16(0)])], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function xlsxPts(pts) {
+  const row = (r, a, b, str) => `<row r="${r}">` + [["A", a], ["B", b]].map(([c, v]) => str ? `<c r="${c}${r}" t="inlineStr"><is><t>${v}</t></is></c>` : `<c r="${c}${r}"><v>${v}</v></c>`).join("") + `</row>`;
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${row(1, "lng", "lat", true)}${pts.map((q, i) => row(i + 2, (+q[0]).toFixed(3), (+q[1]).toFixed(3))).join("")}</sheetData></worksheet>`;
+  return zipStore([
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Template" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+    ["xl/worksheets/sheet1.xml", sheet]]);
+}
+function gisPts(l) {
+  if ((l.soPts || []).length >= 3) return l.soPts;
+  if (l.lat == null) return null;
+  const c = toVN2000(+l.lat, +l.lng), d = 2; return [[c.x + d, c.y - d], [c.x + d, c.y + d], [c.x - d, c.y + d], [c.x - d, c.y - d]];
+}
+async function gisExcel(l) {
+  const pts = gisPts(l); if (!pts) { toast("Căn chưa có ghim hoặc toạ độ sổ"); return; }
+  const name = "toa-do-" + String(l.soTo && l.soThua ? `to${l.soTo}-thua${l.soThua}` : (l.addr || "ghim")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40) + ".xlsx";
+  const blob = xlsxPts(pts), f = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); toast("Chọn “Lưu vào Tệp”. Sang trang GIS bấm “Tải tệp tin toạ độ lên từ máy” → chọn file này.", 6000); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  toast("Đã tải file " + name + ". Sang trang GIS bấm “Tải tệp tin toạ độ lên từ máy” → chọn file này.", 6000);
+}
 async function gisAuto(l) {
   const msg = $("#gisMsg"), say = t => { if (msg) msg.textContent = t; };
   let oid = null, parcel = null, info = null;
@@ -1220,7 +1260,8 @@ ${pts.map((q, i) => row("Góc " + (i + 1), vnNum(q[0]) + "  " + vnNum(q[1]))).jo
 ${row("Tỉnh/Thành", "Hồ Chí Minh")}${row("Phường cũ", ward)}${row("Số tờ", l.soTo)}${row("Số thửa", l.soThua)}
 ${!l.soTo || !l.soThua ? `<p class="note">${quick ? "Chưa có tờ/thửa. Có sổ thì bấm “Chụp / chọn ảnh sổ” ở trên." : "Chưa có tờ/thửa. Bấm “Sửa” ở căn → mục Thông tin sổ để dán chữ từ sổ."}</p>` : ""}
 ${co}
-<button class="btn" style="width:100%;margin-bottom:6px" data-act="gisAuto">⚡ Tra GIS tự động (theo ghim / toạ độ sổ)</button><div id="gisAuto"></div>
+${gisPts(l) ? `<button class="btn" style="width:100%;margin-bottom:6px" data-act="gisExcel">📄 Xuất file Excel toạ độ cho trang GIS</button><p class="note">Lưu file vào <b>Tệp</b>. Trên trang GIS chọn tìm theo toạ độ → <b>Tải tệp tin toạ độ lên từ máy</b> → chọn file → bấm <b>Tìm</b>.</p>` : ""}
+<button class="btn ghost" style="width:100%;margin-bottom:6px" data-act="gisAuto">⚡ Tra GIS tự động (theo ghim / toạ độ sổ)</button><div id="gisAuto"></div>
 <h3>Đưa kết quả GIS vào app</h3><p class="note">Tra xong trên trang GIS: <b>chụp màn hình</b> bảng kết quả rồi bấm nút dưới, hoặc chép chữ kết quả dán vào ô. App tự lấy chức năng đất, mật độ, tầng cao, hệ số, lộ giới và tính lại “Xây được gì”.</p>
 <label class="btn" style="width:100%;text-align:center">📷 Chọn ảnh chụp màn hình kết quả GIS<input type="file" accept="image/*" multiple hidden data-act="ocrGis"></label>
 <textarea id="gisBox" placeholder="Hoặc dán chữ kết quả tra GIS vào đây" style="margin-top:8px"></textarea>
@@ -1318,6 +1359,7 @@ document.addEventListener("click", async e => {
     case "soClip": try { const v = await navigator.clipboard.readText(); if (v) applySo(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "quyHoach": openSheet({ kind: "QH", id: sheet.id }); break;
     case "readGis": showGis(); break;
+    case "gisExcel": { const l = sheet.id === "_quick" ? QT : find(L, sheet.id); if (l) gisExcel(l); break; }
     case "gisAuto": { const l = sheet.id === "_quick" ? QT : find(L, sheet.id); if (l) gisAuto(l); break; }
     case "shareVid": {
       const l = find(L, sheet.id), v = l && (l.videos || [])[+a.dataset.i]; if (!v) break;

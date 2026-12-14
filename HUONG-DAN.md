@@ -76,3 +76,4 @@ Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công c�
 | Xuất dữ liệu | Xuất Excel (CSV), xuất Google My Maps (KML), hoặc sao lưu (JSON). |
 | Tra quy hoạch nhanh | Công cụ → **🔎 Tra quy hoạch nhanh**. Đứng tại lô đất bấm **Lấy vị trí tôi đang đứng**, hoặc **Chụp ảnh sổ** có bảng toạ độ. App ra toạ độ VN-2000, tờ/thửa để dán vào trang GIS, kèm đường lớn, trường, chùa, nghĩa trang quanh đó. Bấm **Lưu thành căn mới** để giữ lại. |
 | Tra GIS tự động | Trong **Tra quy hoạch** bấm **⚡ Tra GIS tự động**. App hỏi thẳng cổng dữ liệu của trang GIS Sở QH-KT theo ghim (hoặc toạ độ sổ), điền tờ/thửa, chức năng, mật độ, tầng cao, hệ số. Nếu trang GIS chặn thì tra tay như cũ. |
+| File Excel toạ độ cho GIS | Trong **Tra quy hoạch** bấm **📄 Xuất file Excel toạ độ** → **Lưu vào Tệp**. Trên trang GIS (tìm theo toạ độ) bấm **Tải tệp tin toạ độ lên từ máy** → chọn file → **Tìm**. Có toạ độ sổ thì file dùng các góc thửa, không thì dùng ô vuông 4 m quanh ghim. |
