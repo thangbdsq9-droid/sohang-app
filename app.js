@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "11/12/2026 d";
+const APP_VER = "14/12/2026";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -656,6 +656,7 @@ ${qaBlock(l)}
 <h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${srcLinks(l, "btn sm ghost")}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
 ${fit.length ? `<h3>Khách đang tìm căn như này (${fit.length})</h3>${fit.map(c => `<div class="card" data-act="openC" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><div class="meta">${needText(c)}</div></div>`).join("")}` : ""}
+${videoBlock(l)}
 ${l.notes ? `<h3>Ghi chú</h3><p style="white-space:pre-wrap">${esc(l.notes)}</p>` : ""}
 ${logsView(l.logs, "L")}`;
 }
@@ -1111,6 +1112,34 @@ function arLine(l) {
   const seen = new Set(); xs.splice(0, xs.length, ...xs.filter(x => !seen.has(x.name) && seen.add(x.name)));
   return xs.length ? xs.map(x => `${x.g === "duong" && !/^đường/i.test(x.name) ? "đường " : ""}${x.name} ${mS(x.d)}`).join(", ") : "";
 }
+/* ---------- Video của căn (lưu ngay trên máy, IndexedDB) ---------- */
+const vidFiles = {};
+const mb = n => (n / 1048576).toFixed(n > 104857600 ? 0 : 1).replace(".", ",") + " MB";
+function prepVids(l) { for (const v of l.videos || []) if (!vidFiles[v.path]) idbBlob(v.path).then(b => { if (b) vidFiles[v.path] = new File([b], v.name || "video.mp4", { type: b.type || "video/mp4" }); }).catch(() => {}); }
+function ttText(l) {
+  const ward = String(l.ward || "").replace(" (cũ)", ""), P = priceOf(l), m = me();
+  const tags = ["#nhadatthuduc", "#nhadatquan9", "#" + norm(ward).replace(/[^a-z0-9]/g, ""), l.type === "Đất nền" ? "#datnen" : "#nhapho", "#batdongsan", "#muanha", P ? (P < 5 ? "#nhaduoi5ty" : P <= 10 ? "#nha5den10ty" : "#nhatren10ty") : ""].filter(Boolean).join(" ");
+  return [`🏡 ${l.type} ${ward} – ${P ? ty(P) : "giá tốt"}`, `📐 ${l.area || "?"} m²${l.w ? ` (${l.w}×${l.l || "?"})` : ""}${l.floors ? ` · ${l.floors} tầng` : ""}${l.alley && l.alley !== "Chưa rõ" ? ` · ${l.alley}` : ""}`, l.legal && l.legal !== "Khác" ? `📄 ${l.legal}` : "", mocLine(l) ? "📍 " + mocLine(l).replace(/^Gần: /, "Gần ") : "", m.name || m.phone ? `📞 ${[m.name, m.phone].filter(Boolean).join(" - ")}` : "", tags].filter(Boolean).join("\n");
+}
+function videoBlock(l) {
+  const vs = l.videos || []; prepVids(l);
+  return `<h3>🎬 Video của căn ${vs.length ? `(${vs.length})` : ""}</h3>
+${vs.map((v, i) => `<div class="vid"><video src="${esc(IDB_URLS.get(v.path) || "")}" controls playsinline preload="metadata"></video><div class="meta">${esc(fmtD(v.date || ""))} · ${mb(v.size || 0)}</div><div class="row"><button class="btn sm" data-act="shareVid" data-i="${i}">Chia sẻ → TikTok / CapCut / Zalo…</button><button class="btn sm ghost" data-act="delVid" data-i="${i}">Xoá</button></div></div>`).join("")}
+<label class="btn ${vs.length ? "ghost" : ""}" style="width:100%;text-align:center;margin-top:6px">＋ Quay / chọn video<input type="file" accept="video/*" hidden data-act="addVideo"></label>
+${vs.length ? `<button class="btn ghost" style="width:100%;margin-top:8px" data-act="copyTxt" data-v="${esc(ttText(l))}">Chép mô tả đăng TikTok</button>` : ""}
+<p class="note">Video lưu ngay trong app trên máy này. Đăng TikTok: bấm <b>Chia sẻ</b> → chọn <b>TikTok</b>; muốn cắt ghép thì chọn <b>Lưu video</b> rồi mở <b>CapCut</b> → Dự án mới → chọn video. Máy yếu: quay 1080p, mỗi đoạn dưới 1 phút cho nhẹ. Video không nằm trong file Sao lưu, video quan trọng anh lưu thêm vào thư viện Ảnh.</p><div class="note" id="vidMsg"></div>`;
+}
+async function addVideo(file, l) {
+  const msg = $("#vidMsg");
+  if (file.size > 500 * 1048576 && !confirm(`Video nặng ${mb(file.size)}, máy có thể chậm và đầy bộ nhớ. Vẫn lưu?`)) return;
+  try {
+    if (msg) msg.textContent = `Đang lưu video (${mb(file.size)})…`;
+    const r = await store.upload(file);
+    patch("listings", l, { videos: [...(l.videos || []), { path: r.path, name: file.name || "video.mp4", size: file.size, date: today() }] });
+    vidFiles[r.path] = file; renderSheet(); toast("Đã lưu video vào căn");
+    try { const e = await navigator.storage.estimate(); if (e.quota && e.usage / e.quota > 0.8) toast(`Bộ nhớ app đã dùng ${mb(e.usage)} / ${mb(e.quota)}. Nên xoá bớt video cũ.`, 6000); } catch (_) {}
+  } catch (e) { if (msg) msg.textContent = "Không lưu được video (" + (e.message || e) + "). Có thể máy hết chỗ trống."; }
+}
 function viewQH() {
   const l = find(L, sheet.id); if (!l) return null;
   const ward = String(l.ward || "").replace(" (cũ)", "");
@@ -1225,6 +1254,15 @@ document.addEventListener("click", async e => {
     case "soClip": try { const v = await navigator.clipboard.readText(); if (v) applySo(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "quyHoach": openSheet({ kind: "QH", id: sheet.id }); break;
     case "readGis": showGis(); break;
+    case "shareVid": {
+      const l = find(L, sheet.id), v = l && (l.videos || [])[+a.dataset.i]; if (!v) break;
+      const f = vidFiles[v.path]; navigator.clipboard?.writeText(ttText(l)).catch(() => {});
+      if (!f) { toast("Đang chuẩn bị video, anh bấm lại sau 1–2 giây"); prepVids(l); break; }
+      try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); toast("Mô tả TikTok đã chép sẵn, dán vào ô mô tả", 5000); } else toast("Máy không hỗ trợ chia sẻ video từ app. Anh bấm giữ vào video → Lưu.", 6000); }
+      catch (e) { if (e.name !== "AbortError") toast("Không mở được khung chia sẻ (" + e.name + ")", 6000); }
+      break;
+    }
+    case "delVid": { const l = find(L, sheet.id), i = +a.dataset.i, v = l && (l.videos || [])[i]; if (!v || !confirm("Xoá video này khỏi căn?")) break; patch("listings", l, { videos: l.videos.filter((_, j) => j !== i) }); store.delPhoto(v.path); delete vidFiles[v.path]; renderSheet(); toast("Đã xoá video"); break; }
     case "arScan": { const l = find(L, id); if (l) loadAround(l, true); break; }
     case "arAmen": { const l = find(L, id), t = l && arLine(l); if (!t) { toast("Chưa có tiện ích nào để thêm"); break; } patch("listings", l, { amen: [l.amen, "Gần " + t].filter(Boolean).join("; ").slice(0, 400) }); toast("Đã thêm vào ô Tiện ích"); renderSheet(); break; }
     case "saveGis": { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
@@ -1287,7 +1325,7 @@ document.addEventListener("click", async e => {
     case "editC": { const o = find(C, sheet.id); draft = { ...blankC(o.role), ...structuredClone(o) }; sheet = { kind: "editC", id: o.id }; renderSheet(); break; }
     case "cancelEdit": { const back = sheet.id ? { kind: { editL: "L", editS: "S", editC: draft.role === "Khách hàng" ? "C" : "P" }[sheet.kind], id: sheet.id, live: true } : null; if (draft && draft._new) draft._new.forEach(p => store.delPhoto(p.path)); draft = null; if (back) { sheet = back; renderSheet(); } else closeSheet(); break; }
     case "saveL": saveL(); break; case "saveS": saveS(); break; case "saveC": saveC(); break;
-    case "delItem": if (a.dataset.sure) { const col = { editL: "listings", editS: "spots", editC: "contacts" }[sheet.kind]; (draft.photos || []).forEach(p => store.delPhoto(p.path)); store.remove(col, sheet.id, onErr); draft = null; closeSheet(); toast("Đã xoá"); } else { a.dataset.sure = "1"; a.textContent = "Bấm lần nữa để xoá"; } break;
+    case "delItem": if (a.dataset.sure) { const col = { editL: "listings", editS: "spots", editC: "contacts" }[sheet.kind]; (draft.photos || []).forEach(p => store.delPhoto(p.path)); (draft.videos || []).forEach(v => store.delPhoto(v.path)); store.remove(col, sheet.id, onErr); draft = null; closeSheet(); toast("Đã xoá"); } else { a.dataset.sure = "1"; a.textContent = "Bấm lần nữa để xoá"; } break;
     case "rate": { const [k, n] = v.split(":"); const r = { ...(draft.rate || {}) }; r[k] = r[k] === +n ? 0 : +n; draft.rate = r; if (!draft.surveyDate) draft.surveyDate = today(); $("#starBox").innerHTML = starsUI(sheet.kind === "editS" ? SCRIT : CRIT, draft.rate); const sd = document.querySelector('[data-f="surveyDate"]'); if (sd) sd.value = draft.surveyDate; break; }
     case "delPhoto": { const p = draft.photos[+a.dataset.i]; draft.photos = draft.photos.filter((_, i) => i !== +a.dataset.i); if ((draft._new || []).includes(p)) { store.delPhoto(p.path); draft._new = draft._new.filter(x => x !== p); } else (draft._del = draft._del || []).push(p); renderSheet(); break; }
     case "coverPhoto": { const i = +a.dataset.i; if (i > 0) { const ph = [...draft.photos]; const [p] = ph.splice(i, 1); ph.unshift(p); draft.photos = ph; renderSheet(); } break; }
@@ -1337,6 +1375,7 @@ document.addEventListener("change", async e => {
   }
   const t = e.target;
   if (t.dataset.act === "addPhotos" && draft) { addPhotos([...t.files]); t.value = ""; }
+  if (t.dataset.act === "addVideo" && t.files[0] && sheet && sheet.kind === "L") { const l = find(L, sheet.id); if (l) addVideo(t.files[0], l); t.value = ""; }
   if (t.dataset.act === "setNext") { const c = find(C, sheet.id); patch("contacts", c, { nextDate: t.value }); }
   if (t.id === "importFile" && t.files[0]) importJson(t.files[0]);
 });

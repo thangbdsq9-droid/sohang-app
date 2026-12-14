@@ -123,3 +123,5 @@ details.loc{margin:6px 0 10px}details.loc summary{cursor:pointer;color:var(--mut
 .near-good{color:#2b8a3e}.near-bad{color:#c92a2a}
 .ar-n{font-size:13px;opacity:.7;margin-top:2px}
 @media (prefers-color-scheme:dark){.ar-g{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}.ar-g.warn2{background:rgba(242,210,122,.12)}.ar-g.ok{background:rgba(43,138,62,.15)}.ar-k{background:rgba(255,255,255,.12)}}
+
+.vid{margin:8px 0;padding:8px;border:1px solid rgba(0,0,0,.08);border-radius:14px}.vid video{width:100%;max-height:420px;border-radius:10px;background:#000;display:block}
