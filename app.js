@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "14/12/2026 e";
+const APP_VER = "14/12/2026 f";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -1247,8 +1247,9 @@ ${l.soPts.map((q, i) => row("Góc " + (i + 1), vnNum(q[0]) + "  " + vnNum(q[1]))
 <p class="note">DT tính theo toạ độ ≈ ${ptsArea(l.soPts).toFixed(1)} m²${l.dtSo ? ` (sổ ghi ${esc(l.dtSo)} m²)` : ""}. Chênh nhiều thì app đọc sai số, anh so lại với sổ.</p>`;
   } else if (l.lat != null) {
     const c = toVN2000(+l.lat, +l.lng), d = 2;
+    if (!quick && (l.approx || (l.src && l.src !== "Khảo sát" && !l.surveyDate))) co += `<div class="warn"><b>Vị trí ghim của căn này lấy từ tin rao</b> (${esc(l.src || "")}${l.approx ? ", gần đúng" : ""}). Chợ Tốt, Đại Thế Kỷ thường cố ý làm lệch vị trí 50–300 m, nên tra GIS sẽ ra <b>thửa bên cạnh hoặc giữa đường</b>. Muốn đúng: tới nơi bấm Sửa → Lấy GPS, hoặc kéo ghim vào đúng nóc nhà trên ảnh vệ tinh, hoặc chụp sổ có bảng toạ độ.</div>`;
     const pts = [[c.x + d, c.y - d], [c.x + d, c.y + d], [c.x - d, c.y + d], [c.x - d, c.y - d]];
-    co = `<h3>Tab “Tọa độ” (VN-2000)</h3><p class="note">Vị trí ghim đổi sang hệ VN-2000 (kinh tuyến trục 105°45′). Ô bên trái là X (số 1.1…/1.2…), ô bên phải là Y (số 6…). Trang cần 4 góc thì dán 4 dòng dưới, đó là một ô vuông 4 m quanh ghim.</p>
+    co += `<h3>Tab “Tọa độ” (VN-2000)</h3><p class="note">Vị trí ghim đổi sang hệ VN-2000 (kinh tuyến trục 105°45′). Ô bên trái là X (số 1.1…/1.2…), ô bên phải là Y (số 6…). Trang cần 4 góc thì dán 4 dòng dưới, đó là một ô vuông 4 m quanh ghim.</p>
 ${row("X (Bắc)", vnNum(c.x))}${row("Y (Đông)", vnNum(c.y))}
 ${pts.map((q, i) => row("Góc " + (i + 1), vnNum(q[0]) + "  " + vnNum(q[1]))).join("")}
 <p class="note">Ghim lệch thì kết quả lệch theo. Ghim đúng nóc nhà (dùng ảnh vệ tinh) để tra chính xác.</p>`;
