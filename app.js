@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "14/12/2026 f";
+const APP_VER = "15/12/2026 a";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -435,7 +435,7 @@ const rel = l => { const u = unit(l), m = wardMed(l); return u && m ? (u - m) / 
 const chipRow = (list, cur, act) => `<div class="chips">${list.map(w => `<button class="chip ${cur === w ? "on" : ""}" data-act="${act}" data-v="${esc(w)}">${esc(w)}</button>`).join("")}</div>`;
 function viewList() {
   const R = listFiltered();
-  return `<div class="top" style="align-items:center"><h2>Kho hàng (${R.length})</h2><button class="btn sm" data-act="newL">+ Thêm căn</button></div>
+  return `<div class="top" style="align-items:center"><h2>Kho hàng (${R.length})</h2><span style="display:flex;gap:6px;flex:0 0 auto"><button class="btn sm ghost" data-act="route">🛵 Lộ trình</button><button class="btn sm" data-act="newL">+ Thêm căn</button></span></div>
 <details class="paste"><summary>Dán tin từ Đại Thế Kỷ / Zalo / Facebook</summary><textarea id="pasteBox" placeholder="Bấm giữ vào tin đăng → Sao chép → dán vào đây"></textarea><div class="row"><button class="btn sm" data-act="parsePaste">Tự điền thông tin</button><button class="btn sm ghost" data-act="pasteClip">Dán từ bộ nhớ</button></div></details>
 <input data-filter="text" value="${esc(F.text)}" placeholder="Tìm địa chỉ, đường, đầu chủ, SĐT…">
 <label>Giá</label>${chipRow(PRICES, F.price, "fPrice")}
@@ -451,6 +451,69 @@ function viewList() {
 ${F.feats.length || F.dir || F.price !== "Tất cả" || F.src !== "Tất cả" ? `<button class="btn sm ghost" data-act="fReset">Bỏ hết bộ lọc</button>` : ""}</details>
 <div class="row"><span class="note">Sắp xếp</span><select data-filter="sort" style="width:auto">${opts(["Mới nhất", "Giá thấp", "Giá/m² thấp", "Điểm cao", "Rẻ so với khu vực", "Lợi suất thuê cao"], F.sort)}</select></div>
 ${!L.length ? `<div class="empty"><b>Kho hàng đang trống</b>Bấm “+ Thêm căn”, hoặc vào Công cụ → Nhập dữ liệu.</div>` : R.length ? R.slice(0, 300).map(lCard).join("") : `<div class="empty"><b>Không có căn nào khớp bộ lọc</b></div>`}`;
+}
+
+/* ---------- Lộ trình khảo sát ----------
+   Lấy các căn đang lọc trong Kho hàng (có ghim, đang bán). Chọn cụm N căn gần nhau nhất (hoặc gần vị trí anh nhất),
+   xếp thứ tự đi bằng "láng giềng gần nhất" rồi tối ưu 2-opt, để quãng đường đi ngắn nhất, không đi vòng lại.
+   Khoảng cách đường chim bay × 1,3 ≈ đường đi thực; xe máy ~20 km/h trong hẻm phố. */
+let RT = (() => { try { return JSON.parse(localStorage.sohang_route || "null"); } catch (_) { return null; } })() || { n: 8, only: true, gps: true, mins: 15, ids: [], start: null };
+const rtSave = () => { try { localStorage.sohang_route = JSON.stringify(RT); } catch (_) {} };
+let routeLayer = null;
+function rtCands() { return listFiltered().filter(l => l.lat != null && l.status === "Đang bán" && (!RT.only || !l.surveyDate)); }
+function rtPlan(cands, start, n) {
+  if (!cands.length) return [];
+  let pick;
+  if (cands.length <= n) pick = cands.slice();
+  else if (start) pick = cands.map(l => [l, dist(start, l)]).sort((a, b) => a[1] - b[1]).slice(0, n).map(x => x[0]);
+  else { let best = null; for (const c of cands) { const near = cands.map(l => [l, dist(c, l)]).sort((a, b) => a[1] - b[1]).slice(0, n); const sc = near.reduce((a, x) => a + x[1], 0); if (!best || sc < best[0]) best = [sc, near.map(x => x[0])]; } pick = best[1]; }
+  const P = pick.map(l => ({ lat: +l.lat, lng: +l.lng, l }));
+  let cur = start || P.reduce((a, b) => (a.lat + a.lng < b.lat + b.lng ? a : b)), rest = P.slice(), order = [];
+  if (!start) { order.push(cur); rest = rest.filter(x => x !== cur); }
+  while (rest.length) { let bi = 0; for (let i = 1; i < rest.length; i++) if (dist(cur, rest[i]) < dist(cur, rest[bi])) bi = i; cur = rest.splice(bi, 1)[0]; order.push(cur); }
+  const pts = start ? [start, ...order] : order, len = a => a.slice(1).reduce((s, q, i) => s + dist(a[i], q), 0);
+  for (let imp = true, k = 0; imp && k < 50; k++) { imp = false; for (let i = 1; i < pts.length - 1; i++) for (let j = i + 1; j < pts.length; j++) { const t = [...pts.slice(0, i), ...pts.slice(i, j + 1).reverse(), ...pts.slice(j + 1)]; if (len(t) < len(pts) - 1) { pts.splice(0, pts.length, ...t); imp = true; } } }
+  return (start ? pts.slice(1) : pts).map(x => x.l);
+}
+function rtMake(start) {
+  RT.start = start || null; RT.ids = rtPlan(rtCands(), RT.start, RT.n).map(l => l.id); rtSave();
+  openSheet({ kind: "RT" }); if (!RT.ids.length) toast("Không có căn nào có ghim trong bộ lọc hiện tại");
+}
+const rtStops = () => RT.ids.map(id => find(L, id)).filter(Boolean);
+function rtGmaps(stops) {
+  const urls = [], pts = [...(RT.start ? [RT.start] : []), ...stops.map(l => ({ lat: +l.lat, lng: +l.lng }))].filter((q, i, A) => !i || dist(A[i - 1], q) > 15);
+  if (pts.length === 1) return [directions(pts[0])];
+  for (let i = 0; i < pts.length - 1; i += 9) {
+    const seg = pts.slice(i, i + 10), f = q => q.lat.toFixed(6) + "," + q.lng.toFixed(6);
+    urls.push(`https://www.google.com/maps/dir/?api=1&origin=${f(seg[0])}&destination=${f(seg[seg.length - 1])}${seg.length > 2 ? "&waypoints=" + seg.slice(1, -1).map(f).join("%7C") : ""}&travelmode=driving`);
+  }
+  return urls;
+}
+function viewRoute() {
+  const cands = rtCands(), stops = rtStops(), done = stops.filter(l => l.surveyDate === today()).length;
+  let km = 0, prev = RT.start; const legs = stops.map(l => { const d = prev ? dist(prev, { lat: +l.lat, lng: +l.lng }) * 1.3 : 0; km += d; prev = { lat: +l.lat, lng: +l.lng }; return d; });
+  const mins = Math.round(km / 1000 / 20 * 60 + stops.length * RT.mins), urls = rtGmaps(stops);
+  const opt = (k, list, lab) => `<div class="chips">${list.map(([v, t]) => `<button class="chip ${RT[k] === v ? "on" : ""}" data-act="rtOpt" data-k="${k}" data-v="${v}">${t}</button>`).join("")}</div>`;
+  return `<h2>🛵 Lộ trình khảo sát</h2><p class="note">Lấy từ <b>${cands.length} căn</b> đang lọc trong Kho hàng (có ghim, đang bán${RT.only ? ", chưa khảo sát" : ""}). Muốn đi một phường, khoảng giá: lọc ở Kho hàng trước rồi bấm lại.</p>
+<label>Số căn đi trong buổi</label>${opt("n", [[5, "5"], [8, "8"], [10, "10"], [12, "12"], [15, "15"]])}
+<label>Thời gian xem mỗi căn</label>${opt("mins", [[10, "10 phút"], [15, "15 phút"], [20, "20 phút"], [30, "30 phút"]])}
+<label>Căn nào</label>${opt("only", [[true, "Chỉ căn chưa khảo sát"], [false, "Tất cả"]])}
+<div class="row" style="margin:10px 0"><button class="btn" data-act="rtGps">📍 Bắt đầu từ chỗ tôi đứng</button><button class="btn ghost" data-act="rtGo">Chọn cụm căn gần nhau nhất</button></div>
+${stops.length ? `<div class="rt-sum"><div class="rt-big">${stops.length} căn · khoảng ${(km / 1000).toFixed(1).replace(".", ",")} km · ${Math.floor(mins / 60) ? Math.floor(mins / 60) + " giờ " : ""}${mins % 60} phút</div><div class="note">${RT.start ? "Bắt đầu từ vị trí của anh. " : "Bắt đầu từ căn số 1. "}Thứ tự đã xếp để quãng đường ngắn nhất, không đi vòng lại${done ? `. Đã xem ${done}/${stops.length} căn hôm nay` : ""}.</div></div>
+${urls.map((u, i) => `<a class="btn" style="width:100%;margin:6px 0" target="_blank" rel="noopener" href="${esc(u)}">🧭 Mở Google Maps chỉ đường${urls.length > 1 ? ` (chặng ${i + 1}/${urls.length})` : " cả lộ trình"}</a>`).join("")}
+<div class="row"><button class="btn sm ghost" data-act="rtMap">Xem trên bản đồ</button><button class="btn sm ghost" data-act="rtCopy">Chép lộ trình</button></div>
+${stops.map((l, i) => { const ok = l.surveyDate === today(); return `<div class="rt-r${ok ? " ok" : ""}"><span class="rt-n">${ok ? "✓" : i + 1}</span><span style="flex:1;min-width:0"><b>${esc(l.addr || l.street || "Chưa có địa chỉ")}</b><div class="meta">${esc(l.ward)} · ${esc(l.type)} · ${esc(l.area || "?")} m² · <b>${esc(ty(priceOf(l)))}</b>${legs[i] ? ` · cách điểm trước ~${mS(Math.round(legs[i] / 10) * 10)}` : ""}</div>${l.approx ? `<div class="meta st1">Ghim gần đúng (tin rao), tới nơi hỏi lại số nhà.</div>` : ""}<div class="rt-b"><button class="btn sm ghost" data-act="openL" data-id="${esc(l.id)}">Xem căn</button><a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(directions(l))}">Chỉ đường</a>${l.phone ? `<a class="btn sm ghost" href="tel:${esc(phoneN(l.phone))}">Gọi</a>` : ""}<button class="btn sm ${ok ? "ghost" : ""}" data-act="rtDone" data-id="${esc(l.id)}">${ok ? "Bỏ ✓" : "✓ Đã xem"}</button></div></span></div>`; }).join("")}
+<p class="note">Khoảng cách, thời gian là ước tính (đường chim bay × 1,3, xe máy ~20 km/h). Google Maps sẽ chỉ đường thực tế; mỗi chặng tối đa 10 điểm.</p>` : `<div class="empty"><b>Chưa có lộ trình</b>Bấm một trong hai nút trên.</div>`}`;
+}
+function rtDraw() {
+  if (!leaf || !map) return;
+  if (routeLayer) routeLayer.clearLayers(); else routeLayer = L_.layerGroup().addTo(map);
+  const stops = rtStops(); if (!stops.length) return;
+  const pts = [...(RT.start ? [[RT.start.lat, RT.start.lng]] : []), ...stops.map(l => [+l.lat, +l.lng])];
+  L_.polyline(pts, { color: "#b5193f", weight: 4, opacity: .8, dashArray: "8 6" }).addTo(routeLayer);
+  if (RT.start) L_.circleMarker([RT.start.lat, RT.start.lng], { radius: 9, color: "#fff", weight: 3, fillColor: "#1d6fe0", fillOpacity: 1 }).bindTooltip("Điểm xuất phát").addTo(routeLayer);
+  stops.forEach((l, i) => L_.marker([+l.lat, +l.lng], { icon: pinIcon(l.surveyDate === today() ? "#2b8a3e" : "#b5193f", true, String(i + 1)), zIndexOffset: 1500 }).on("click", () => peek("l", l.id)).addTo(routeLayer));
+  map.fitBounds(L_.latLngBounds(pts), { padding: [50, 50] });
 }
 
 /* ---------- Trang Khách hàng ---------- */
@@ -617,7 +680,7 @@ function closeSheet() { if (draft && draft._new) draft._new.forEach(p => store.d
 function renderSheet() {
   if (!sheet) return;
   const box = $(".sheet-in"), st = box.scrollTop;
-  const html = sheet.kind === "L" ? detailL() : sheet.kind === "S" ? detailS() : sheet.kind === "C" ? detailC() : sheet.kind === "P" ? detailP() : sheet.kind === "editL" ? formL() : sheet.kind === "editS" ? formS() : sheet.kind === "editC" ? formC() : sheet.kind === "chooser" ? chooser() : sheet.kind === "QH" ? viewQH() : sheet.kind === "FB" ? viewFbPost() : "";
+  const html = sheet.kind === "L" ? detailL() : sheet.kind === "S" ? detailS() : sheet.kind === "C" ? detailC() : sheet.kind === "P" ? detailP() : sheet.kind === "editL" ? formL() : sheet.kind === "editS" ? formS() : sheet.kind === "editC" ? formC() : sheet.kind === "chooser" ? chooser() : sheet.kind === "RT" ? viewRoute() : sheet.kind === "QH" ? viewQH() : sheet.kind === "FB" ? viewFbPost() : "";
   if (html == null) { closeSheet(); return; }
   $("#sheetBody").innerHTML = html; box.scrollTop = st;
 }
@@ -1341,6 +1404,13 @@ document.addEventListener("click", async e => {
   if (a.tagName === "A") e.preventDefault();
   switch (act) {
     case "nav": go(v); break;
+    case "route": openSheet({ kind: "RT" }); break;
+    case "rtOpt": { const k = a.dataset.k; RT[k] = k === "only" ? v === "true" : +v; rtSave(); if (RT.ids.length && k !== "mins") RT.ids = rtPlan(rtCands(), RT.start, RT.n).map(l => l.id); rtSave(); renderSheet(); break; }
+    case "rtGo": rtMake(null); break;
+    case "rtGps": locate(pos => rtMake({ lat: pos.lat, lng: pos.lng })); break;
+    case "rtDone": { const l = find(L, id); if (l) { patch("listings", l, { surveyDate: l.surveyDate === today() ? "" : today() }); rtSave(); renderSheet(); drawMarkers(); } break; }
+    case "rtMap": closeSheet(); go("map"); setTimeout(rtDraw, 150); break;
+    case "rtCopy": { const st = rtStops(); share("Lộ trình khảo sát " + fmtD(today()) + "\n" + st.map((l, i) => `${i + 1}. ${l.addr || l.street || ""}, ${l.ward} – ${ty(priceOf(l))}${l.phone ? " – " + l.phone : ""}\n   ${directions(l)}`).join("\n")); break; }
     case "layer": layers[v] = !layers[v]; renderLayers(); drawMarkers(); break;
     case "fPoster": F.poster = v; renderView(); drawMarkers(true); break;
     case "fPrice": F.price = v; renderView(); drawMarkers(true); break;
