@@ -81,3 +81,4 @@ Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công c�
 | Tìm nhanh theo lời khách | Khách hàng → **⚡ Tìm nhanh căn theo lời khách**. Gõ/dán câu khách nhắn (“nhà PLB 5–7 tỷ, hẻm xe hơi, 60m2, 3 tầng, sổ hồng”). App hiểu nhu cầu, lọc kho, có mục **Gần khớp** khi ít căn. Tick căn → **Gửi qua Zalo**; **Lưu thành khách mới** để app tự báo căn hợp. |
 | Căn tương tự | Trong một căn → mục **🔁 Căn tương tự**: cùng loại, giá ±30%, diện tích gần bằng, gần nhau. Bấm gửi khách căn này + 4 căn tương tự. |
 | Nút ĐTK | Bản đồ, cột nút bên phải: **ĐTK** mở Đại Thế Kỷ trong Safari. |
+| Tự nhập chỉ tiêu xây dựng | Trong căn → **Xây được gì** → **✏️ Anh tự nhập / sửa chỉ tiêu**: lộ giới, mật độ, hệ số, tầng cao, chiều cao tối đa, lùi trước/sau, DT xây dựng, số tầng, tổng DT sàn. Gõ xong là lưu và tính lại. Kho hàng → Lọc thêm → **Xây được ≥ N tầng / sàn ≥ M m²**. |
