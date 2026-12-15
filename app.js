@@ -7,7 +7,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "15/12/2026 a";
+const APP_VER = "15/12/2026 b";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -287,6 +287,7 @@ function drawMarkers(fit) {
 }
 function drawLeaf(fit) {
   clusterer.clearLayers(); markers = [];
+  const dk = L.find(l => /daitheky\.net/i.test(l.link || "")), db = $("#dtkBtn"); if (dk && db) try { db.href = new URL(dk.link).origin + "/"; } catch (_) {}
   const { ls, ss } = mapItems();
   for (const l of ls) {
     const si = Math.max(0, STATUS.indexOf(l.status)), a = avgRate(l.rate);
@@ -397,7 +398,7 @@ function pCard(c) {
   const n = ownedBy(c).length;
   return `<div class="card" data-act="openP" data-id="${esc(c.id)}"><div class="addr">${esc(c.name || "Chưa có tên")}</div><div class="meta">${esc(c.role)}${c.area ? " · " + esc(c.area) : ""}${n ? ` · ${n} căn trong kho` : ""}</div>${n >= 3 && c.role === "Chính chủ" ? `<div class="meta st0">Đăng ${n} căn: nhiều khả năng là môi giới</div>` : ""}${c.notes ? `<div class="meta">${esc(c.notes.slice(0, 120))}</div>` : ""}<div class="contact">${contactBtns(c)}</div></div>`;
 }
-const needText = c => [(c.needType && c.needType !== "Bất kỳ") ? c.needType : "Mọi loại", (c.needWards || []).length ? c.needWards.join(", ") : "mọi phường", (num(c.budgetMin) || num(c.budgetMax)) ? `${num(c.budgetMin) ? ty(num(c.budgetMin)) : "0"} – ${num(c.budgetMax) ? ty(num(c.budgetMax)) : "…"}` : "chưa có ngân sách", num(c.areaMin) ? `từ ${num(c.areaMin)} m²` : ""].filter(Boolean).map(esc).join(" · ");
+const needText = c => [(c.needType && c.needType !== "Bất kỳ") ? c.needType : "Mọi loại", (c.needWards || []).length ? c.needWards.join(", ") : "mọi phường", (num(c.budgetMin) || num(c.budgetMax)) ? `${num(c.budgetMin) ? ty(num(c.budgetMin)) : "0"} – ${num(c.budgetMax) ? ty(num(c.budgetMax)) : "…"}` : "chưa có ngân sách", num(c.areaMin) ? `từ ${num(c.areaMin)} m²` : "", c.needAlley || "", c.needLegal ? "sổ hồng/sổ đỏ" : "", num(c.floorsMin) ? `≥ ${num(c.floorsMin)} tầng` : "", c.needDir ? "hướng " + c.needDir : "", ...(c.needFeats || [])].filter(Boolean).map(esc).join(" · ");
 const ownedBy = c => { const p = phoneN(c.phone); return L.filter(l => l.ownerId === c.id || (p.length > 8 && phoneN(l.phone) === p)); };
 
 /* ---------- Khớp nhu cầu khách ---------- */
@@ -412,8 +413,13 @@ function matches(c) {
     if (lo && p < lo * 0.9) return false;
     if (hi && p > hi * 1.1) return false;
     if (am && !(num(l.area) >= am)) return false;
+    if (c.needAlley === "Mặt tiền" && l.alley !== "Mặt tiền") return false;
+    if (c.needAlley === "Hẻm xe hơi" && !["Mặt tiền", "Hẻm xe hơi"].includes(l.alley) && !featsOf(l).has("Hẻm xe hơi tới nhà")) return false;
+    if (c.needLegal && !["Sổ hồng riêng", "Sổ đỏ"].includes(l.legal)) return false;
+    if (num(c.floorsMin) && num(l.floors) && num(l.floors) < num(c.floorsMin)) return false;
+    if ((c.needFeats || []).some(f => !featsOf(l).has(f))) return false;
     return true;
-  }).map(l => ({ l, s: avgRate(l.rate) * 2 + (unit(l) && wardMed(l) ? (wardMed(l) - unit(l)) / wardMed(l) * 10 : 0) - (seen.has(l.id) ? 1 : 0) }))
+  }).map(l => ({ l, s: avgRate(l.rate) * 2 + (unit(l) && wardMed(l) ? (wardMed(l) - unit(l)) / wardMed(l) * 10 : 0) - (seen.has(l.id) ? 1 : 0) + (c.needDir && l.dir === c.needDir ? 1 : 0) + (num(c.floorsMin) && !num(l.floors) ? -0.5 : 0) }))
     .sort((a, b) => b.s - a.s).map(x => x.l);
 }
 function shareText(l) {
@@ -451,6 +457,78 @@ function viewList() {
 ${F.feats.length || F.dir || F.price !== "Tất cả" || F.src !== "Tất cả" ? `<button class="btn sm ghost" data-act="fReset">Bỏ hết bộ lọc</button>` : ""}</details>
 <div class="row"><span class="note">Sắp xếp</span><select data-filter="sort" style="width:auto">${opts(["Mới nhất", "Giá thấp", "Giá/m² thấp", "Điểm cao", "Rẻ so với khu vực", "Lợi suất thuê cao"], F.sort)}</select></div>
 ${!L.length ? `<div class="empty"><b>Kho hàng đang trống</b>Bấm “+ Thêm căn”, hoặc vào Công cụ → Nhập dữ liệu.</div>` : R.length ? R.slice(0, 300).map(lCard).join("") : `<div class="empty"><b>Không có căn nào khớp bộ lọc</b></div>`}`;
+}
+
+/* ---------- Tìm nhanh theo lời khách ----------
+   Anh gõ hoặc dán câu khách nhắn ("cần nhà PLB 5-7 tỷ hẻm xe hơi, 60m2, 3 tầng, sổ hồng") → app hiểu nhu cầu và lọc kho ngay. */
+function needParse(raw) {
+  const t = " " + norm(raw).replace(/,(?=\d)/g, ".") + " ", o = { needWards: [], needFeats: [] };
+  const W = [["Phước Long A", /phuoc long a|\bpla\b/], ["Phước Long B", /phuoc long b|\bplb\b/], ["Phước Bình", /phuoc binh/], ["Phú Hữu (cũ)", /phu huu/], ["Long Trường", /long truong/]];
+  for (const [w, re] of W) if (re.test(t)) o.needWards.push(w);
+  o.needType = /can ho|chung cu/.test(t) ? "Căn hộ" : /\bdat\b|dat nen|lo dat|\bnen\b|\bdat tho cu/.test(t) && !/\bnha\b/.test(t) ? "Đất nền" : /\bnha\b/.test(t) ? "Nhà phố" : "Bất kỳ";
+  const n = x => +x, ty_ = (v, u) => u && /tr|trieu/.test(u) ? n(v) / 1000 : n(v);
+  let m;
+  if ((m = t.match(/(\d+(?:\.\d+)?)\s*(ty|tr|trieu)?\s*(?:-|den|toi|~|–)\s*(\d+(?:\.\d+)?)\s*(ty|tr|trieu)/))) { o.budgetMin = ty_(m[1], m[2] || m[4]); o.budgetMax = ty_(m[3], m[4]); }
+  else if ((m = t.match(/(?:duoi|toi da|khong qua|max|<)\s*(\d+(?:\.\d+)?)\s*(ty|tr|trieu)/))) o.budgetMax = ty_(m[1], m[2]);
+  else if ((m = t.match(/(?:tren|tu|it nhat|>)\s*(\d+(?:\.\d+)?)\s*(ty|tr|trieu)/))) o.budgetMin = ty_(m[1], m[2]);
+  else if ((m = t.match(/(\d+(?:\.\d+)?)\s*ty\s*(\d)?\b/))) { const v = n(m[1]) + (m[2] ? n(m[2]) / 10 : 0); o.budgetMin = +(v * 0.85).toFixed(2); o.budgetMax = +(v * 1.1).toFixed(2); }
+  if ((m = t.match(/(\d+(?:\.\d+)?)\s*(?:m2|m²|met vuong|\bm\b)/))) o.areaMin = Math.round(n(m[1]) * 0.9);
+  else if ((m = t.match(/(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)/))) o.areaMin = Math.round(n(m[1]) * n(m[2]) * 0.9);
+  if (/mat tien|\bmt\b|mat pho/.test(t)) o.needAlley = "Mặt tiền"; else if (/hem xe hoi|\bhxh\b|o ?to|xe hoi/.test(t)) o.needAlley = "Hẻm xe hơi";
+  if (/so hong|so rieng|\bshr\b|so do|phap ly (ro|chuan|sach)/.test(t)) o.needLegal = true;
+  if ((m = t.match(/(\d)\s*(tang|lau)/))) o.floorsMin = n(m[1]) + (m[2] === "lau" ? 1 : 0);
+  for (const d of DIRS.slice(1).sort((a, b) => b.length - a.length)) if (new RegExp("huong " + norm(d) + "\\b").test(t)) { o.needDir = d; break; }
+  if (/thang may/.test(t)) o.needFeats.push("Thang máy");
+  if (/cho thue|dong tien/.test(t)) o.needFeats.push("Dòng tiền (cho thuê)");
+  if (/kinh doanh/.test(t)) o.needFeats.push("Mặt tiền kinh doanh");
+  return o;
+}
+const needChips = o => [o.needType !== "Bất kỳ" ? o.needType : "", ...(o.needWards.length ? o.needWards : ["Mọi phường"]), o.budgetMin || o.budgetMax ? (o.budgetMin ? ty(o.budgetMin) : "0") + " – " + (o.budgetMax ? ty(o.budgetMax) : "…") : "", o.areaMin ? "≥ " + o.areaMin + " m²" : "", o.needAlley || "", o.needLegal ? "Sổ hồng / sổ đỏ" : "", o.floorsMin ? "≥ " + o.floorsMin + " tầng" : "", o.needDir ? "Hướng " + o.needDir : "", ...o.needFeats].filter(Boolean);
+let QS = { text: "", pick: [] };
+function qsRelax(o, have) {
+  const steps = [["needLegal", "pháp lý"], ["floorsMin", "số tầng"], ["needFeats", "đặc điểm"], ["areaMin", "diện tích"], ["needDir", "hướng"], ["needAlley", "loại hẻm"]];
+  let c = { ...o, sent: [] }; const drop = [];
+  for (const [k, t] of steps) { if (!c[k] || (Array.isArray(c[k]) && !c[k].length)) continue; c = { ...c, [k]: Array.isArray(c[k]) ? [] : "" }; drop.push(t); const R = matches(c).filter(l => !have.has(l.id)); if (R.length >= 3) return { R, drop }; }
+  if (o.budgetMin || o.budgetMax) { c = { ...c, budgetMin: o.budgetMin ? o.budgetMin * 0.85 : "", budgetMax: o.budgetMax ? o.budgetMax * 1.15 : "" }; drop.push("nới giá ±15%"); }
+  return { R: matches(c).filter(l => !have.has(l.id)), drop };
+}
+function viewQS() {
+  const o = needParse(QS.text), M = QS.text.trim() ? matches({ ...o, sent: [] }) : [], pick = new Set(QS.pick);
+  const RX = QS.text.trim() && M.length < 3 ? qsRelax(o, new Set(M.map(l => l.id))) : null;
+  const card = l => `${lCard(l)}<label class="row" style="margin:-4px 0 12px;gap:6px"><input type="checkbox" data-act="qsPick" data-id="${esc(l.id)}" ${pick.has(l.id) ? "checked" : ""} style="width:auto">Chọn gửi khách</label>`;
+  return `<h2>⚡ Tìm nhanh cho khách</h2><p class="note">Gõ hoặc dán tin khách nhắn, ví dụ: <i>“cần nhà Phước Long B 5–7 tỷ, hẻm xe hơi, 60m2, 3 tầng, sổ hồng”</i>.</p>
+<textarea id="qsBox" placeholder="Nhu cầu của khách…">${esc(QS.text)}</textarea><div class="row"><button class="btn sm" data-act="qsRun">Tìm</button><button class="btn sm ghost" data-act="qsClip">Dán từ bộ nhớ</button></div>
+${QS.text.trim() ? `<div class="note">App hiểu là:</div><div>${needChips(o).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
+<h3>${M.length} căn phù hợp</h3>${M.length ? `<p class="note">Rẻ so với khu vực và điểm khảo sát cao ở trên. Tick các căn muốn gửi, rồi bấm “Gửi các căn đã chọn”.</p>
+<div class="row"><button class="btn sm" data-act="qsSend">Gửi ${pick.size ? pick.size + " căn đã chọn" : "5 căn đầu"} qua Zalo</button><button class="btn sm ghost" data-act="qsSave">Lưu thành khách mới</button></div>
+${M.slice(0, 40).map(card).join("")}` : `<div class="empty"><b>Chưa có căn khớp hết điều kiện</b></div><button class="btn sm ghost" data-act="qsSave">Lưu thành khách mới để app báo khi có căn</button>`}
+${RX && RX.R.length ? `<h3>Gần khớp (${RX.R.length})</h3><p class="note">Bỏ bớt: <b>${esc(RX.drop.join(", "))}</b>. Gửi khách để tham khảo thêm.</p>${M.length ? "" : `<div class="row"><button class="btn sm" data-act="qsSend">Gửi ${pick.size ? pick.size + " căn đã chọn" : "5 căn đầu"} qua Zalo</button></div>`}${RX.R.slice(0, 20).map(card).join("")}` : ""}` : ""}`;
+}
+function listText(ls, hello) { return (hello ? hello + "\n\n" : "") + ls.map((l, i) => `${i + 1}) ` + shareText(l)).join("\n\n") + "\n\n" + meLine(); }
+
+/* ---------- Căn tương tự ----------
+   Cùng loại; điểm theo khoảng cách (có ghim) hoặc cùng đường/phường, chênh giá, chênh diện tích, cùng loại hẻm, pháp lý. */
+function similar(l, k = 8) {
+  const p = priceOf(l), a = num(l.area), here = l.lat != null ? { lat: +l.lat, lng: +l.lng } : null, st = norm(l.street);
+  return L.filter(x => x.id !== l.id && x.status === "Đang bán" && x.type === l.type).map(x => {
+    const px = priceOf(x), ax = num(x.area), d = here && x.lat != null ? dist(here, { lat: +x.lat, lng: +x.lng }) : null;
+    if (p && px && (px < p * 0.7 || px > p * 1.35)) return null;
+    let sc = 0; const why = [];
+    if (d != null) { if (d > 3000) return null; sc += 3 * (1 - d / 3000); why.push("cách " + mS(Math.round(d / 10) * 10)); } else if (x.ward !== l.ward) return null;
+    if (st && norm(x.street) === st) { sc += 1.5; why.push("cùng đường"); } else if (x.ward === l.ward) { sc += 0.8; if (d == null) why.push("cùng phường"); }
+    if (p && px) { const r = (px - p) / p; sc += 2 * (1 - Math.abs(r) / 0.35); why.push(Math.abs(r) < 0.03 ? "giá ngang" : (r < 0 ? "rẻ hơn " : "cao hơn ") + Math.round(Math.abs(r) * 100) + "%"); }
+    if (a && ax) { const r = Math.abs(ax - a) / a; if (r > 0.5) return null; sc += 1.5 * (1 - r / 0.5); }
+    if (x.alley === l.alley && l.alley !== "Chưa rõ") sc += 0.7;
+    if (x.legal === l.legal && l.legal !== "Khác") sc += 0.4;
+    return { x, sc, why };
+  }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, k);
+}
+function similarBlock(l) {
+  const R = similar(l); if (!R.length) return "";
+  return `<details class="more" data-sec="sim"><summary>🔁 Căn tương tự (${R.length}) – khi khách muốn xem thêm</summary>
+<p class="note">Cùng loại ${esc(l.type.toLowerCase())}, giá chênh tới ±30%, diện tích gần bằng, ưu tiên gần căn này, cùng đường, cùng loại hẻm.</p>
+<button class="btn sm" data-act="simSend" data-id="${esc(l.id)}">Gửi khách căn này + ${Math.min(4, R.length)} căn tương tự</button>
+${R.map(({ x, why }) => `${lCard(x)}<div class="meta" style="margin:-6px 0 12px">${esc(why.join(" · "))}</div>`).join("")}</details>`;
 }
 
 /* ---------- Lộ trình khảo sát ----------
@@ -523,6 +601,7 @@ function viewCust() {
   const R = all.filter(c => (CF.stage === "Tất cả" || (c.stage || "Mới") === CF.stage) && (!t || norm([c.name, c.phone, c.notes].join(" ")).includes(t)));
   const due = all.filter(c => c.nextDate && c.nextDate <= today() && !["Chốt", "Ngưng"].includes(c.stage));
   return `<div class="top" style="align-items:center"><h2>Khách hàng (${all.length})</h2><button class="btn sm" data-act="newC">+ Thêm khách</button></div>
+<button class="btn" style="width:100%;margin:4px 0 12px" data-act="qsOpen">⚡ Tìm nhanh căn theo lời khách</button>
 <div class="kpis">${STAGES.slice(0, 6).map(s => `<div class="kpi"><b>${all.filter(c => (c.stage || "Mới") === s).length}</b><span>${s}</span></div>`).join("")}</div>
 ${due.length ? `<div class="warn"><b>Cần liên hệ hôm nay (${due.length}):</b> ${due.map(c => esc(c.name)).join(", ")}</div>` : ""}
 <input data-filter="ctext" value="${esc(CF.text)}" placeholder="Tìm tên, SĐT…">${chipRow(["Tất cả", ...STAGES], CF.stage, "fStage")}
@@ -680,7 +759,7 @@ function closeSheet() { if (draft && draft._new) draft._new.forEach(p => store.d
 function renderSheet() {
   if (!sheet) return;
   const box = $(".sheet-in"), st = box.scrollTop;
-  const html = sheet.kind === "L" ? detailL() : sheet.kind === "S" ? detailS() : sheet.kind === "C" ? detailC() : sheet.kind === "P" ? detailP() : sheet.kind === "editL" ? formL() : sheet.kind === "editS" ? formS() : sheet.kind === "editC" ? formC() : sheet.kind === "chooser" ? chooser() : sheet.kind === "RT" ? viewRoute() : sheet.kind === "QH" ? viewQH() : sheet.kind === "FB" ? viewFbPost() : "";
+  const html = sheet.kind === "L" ? detailL() : sheet.kind === "S" ? detailS() : sheet.kind === "C" ? detailC() : sheet.kind === "P" ? detailP() : sheet.kind === "editL" ? formL() : sheet.kind === "editS" ? formS() : sheet.kind === "editC" ? formC() : sheet.kind === "chooser" ? chooser() : sheet.kind === "QS" ? viewQS() : sheet.kind === "RT" ? viewRoute() : sheet.kind === "QH" ? viewQH() : sheet.kind === "FB" ? viewFbPost() : "";
   if (html == null) { closeSheet(); return; }
   $("#sheetBody").innerHTML = html; box.scrollTop = st;
 }
@@ -720,6 +799,7 @@ ${mocBlock(l)}
 ${qaBlock(l)}
 <h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${srcLinks(l, "btn sm ghost")}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
+${similarBlock(l)}
 ${fit.length ? `<h3>Khách đang tìm căn như này (${fit.length})</h3>${fit.map(c => `<div class="card" data-act="openC" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><div class="meta">${needText(c)}</div></div>`).join("")}` : ""}
 ${videoBlock(l)}
 ${l.notes ? `<h3>Ghi chú</h3><p style="white-space:pre-wrap">${esc(l.notes)}</p>` : ""}
@@ -1405,6 +1485,12 @@ document.addEventListener("click", async e => {
   switch (act) {
     case "nav": go(v); break;
     case "route": openSheet({ kind: "RT" }); break;
+    case "qsOpen": QS = { text: "", pick: [] }; openSheet({ kind: "QS" }); setTimeout(() => $("#qsBox")?.focus(), 100); break;
+    case "qsRun": QS.text = $("#qsBox").value; QS.pick = []; renderSheet(); break;
+    case "qsClip": try { QS.text = await navigator.clipboard.readText(); QS.pick = []; renderSheet(); } catch (_) { toast("Không đọc được bộ nhớ, anh giữ ngón tay vào ô → Dán"); } break;
+    case "qsSend": { const o = needParse(QS.text); let M = matches({ ...o, sent: [] }); if (M.length < 3) M = [...M, ...qsRelax(o, new Set(M.map(l => l.id))).R]; const ls = QS.pick.length ? QS.pick.map(i => find(L, i)).filter(Boolean) : M.slice(0, 5); if (ls.length) share(listText(ls, "Em gửi anh/chị các căn hợp nhu cầu:")); break; }
+    case "qsSave": { const o = needParse(QS.text); draft = { ...blankC("Khách hàng"), ...o, needType: o.needType, notes: QS.text }; openSheet({ kind: "editC" }); toast("Anh điền tên, SĐT khách rồi Lưu. App sẽ tự báo căn hợp."); break; }
+    case "simSend": { const l = find(L, id); if (l) share(listText([l, ...similar(l, 4).map(r => r.x)], "Em gửi anh/chị căn này và vài căn tương tự để so sánh:")); break; }
     case "rtOpt": { const k = a.dataset.k; RT[k] = k === "only" ? v === "true" : +v; rtSave(); if (RT.ids.length && k !== "mins") RT.ids = rtPlan(rtCands(), RT.start, RT.n).map(l => l.id); rtSave(); renderSheet(); break; }
     case "rtGo": rtMake(null); break;
     case "rtGps": locate(pos => rtMake({ lat: pos.lat, lng: pos.lng })); break;
@@ -1566,6 +1652,7 @@ document.addEventListener("change", async e => {
     return;
   }
   const t = e.target;
+  if (t.dataset.act === "qsPick") { const i = t.dataset.id; QS.pick = t.checked ? [...new Set([...QS.pick, i])] : QS.pick.filter(x => x !== i); const b = document.querySelector('[data-act="qsSend"]'); if (b) b.textContent = `Gửi ${QS.pick.length ? QS.pick.length + " căn đã chọn" : "5 căn đầu"} qua Zalo`; return; }
   if (t.dataset.act === "addPhotos" && draft) { addPhotos([...t.files]); t.value = ""; }
   if (t.dataset.act === "addVideo" && t.files[0] && sheet && sheet.kind === "L") { const l = find(L, sheet.id); if (l) addVideo(t.files[0], l); t.value = ""; }
   if (t.dataset.act === "setNext") { const c = find(C, sheet.id); patch("contacts", c, { nextDate: t.value }); }
