@@ -8,7 +8,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "16/12/2026 g";
+const APP_VER = "16/12/2026 h";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -803,6 +803,7 @@ ${photosView(l.photos, "listings")}
 ${aroundBlock(l)}
 ${buildBlock(l)}
 ${mocBlock(l)}
+${plBlock(l)}
 ${qaBlock(l)}
 <h3>Đầu chủ</h3>${(g => `<div class="note"><b class="${g.label === "Có thể chủ nhà" ? "st2" : g.label === "Môi giới" ? "st0" : ""}">Người đăng: ${esc(g.label)}</b> · ${esc(g.why.join("; ") || "chưa đủ dấu hiệu")}</div>`)(posterOf(l))}<div>${esc(l.owner || "Chưa có tên")} ${l.ownerType ? `<span class="tag">${esc(l.ownerType)}</span>` : ""}${owner ? ` <a href="#" data-act="openP" data-id="${esc(owner.id)}">Xem trong danh bạ</a>` : ""}</div><div class="contact">${contactBtns(l, "listings")}${srcLinks(l, "btn sm ghost")}</div>
 <h3>Đánh giá khảo sát ${a ? `<span class="score">★ ${a.toFixed(1)}</span>` : ""}</h3>${a ? CRIT.filter(([k]) => l.rate[k]).map(([k, t]) => `<div class="crit"><span>${t}</span><span class="score">${"★".repeat(l.rate[k])}</span></div>`).join("") : `<p class="note">Chưa chấm điểm. Bấm “Sửa” để chấm sau khi đi xem.</p>`}${l.rateNote ? `<p>${esc(l.rateNote)}</p>` : ""}
@@ -902,6 +903,7 @@ ${f("amen", "Tiện ích xung quanh", 'placeholder="Gần chợ, trường, Vinh
 <div class="g3">${f("soTo", "Tờ số", 'inputmode="numeric"')}${f("soThua", "Thửa số", 'inputmode="numeric"')}${f("dtSo", "DT trên sổ m²", 'inputmode="decimal"')}${f("dtOdt", "Thổ cư m²", 'inputmode="decimal"')}${f("dtSan", "DT sàn m²", 'inputmode="decimal"')}${f("soSeri", "Seri sổ")}</div>
 ${f("soAddr", "Địa chỉ trên sổ")}${f("mucDich", "Mục đích sử dụng")}<div class="g2">${f("thoiHan", "Thời hạn")}${f("nguonGoc", "Nguồn gốc")}</div>
 </details>
+${plForm(d)}
 <details class="more" data-sec="qh" ${openSecs.has("qh") || has(d, ["quyHoach", "chucNang", "oPho", "loGioi", "tangGIS", "mdGIS", "hsdGIS"]) ? "open" : ""}><summary>Quy hoạch & chỉ tiêu xây dựng (từ trang GIS)</summary>
 ${f("quyHoach", "Kết quả tra quy hoạch", 'placeholder="VD: Đất ở hiện hữu, lộ giới 12m…"')}
 <div class="g3">${sel("chucNang", "Chức năng SDĐ", CHUCNANG)}${f("oPho", "Ô phố (VD 8.1.OH.5)")}${f("loGioi", "Lộ giới (m)", 'inputmode="decimal"')}${f("luiTruoc", "Lùi trước (m)", 'inputmode="decimal"')}${f("tangGIS", "Tầng cao tối đa", 'inputmode="numeric"')}${f("mdGIS", "Mật độ tối đa %", 'inputmode="decimal"')}${f("hsdGIS", "Hệ số SDĐ", 'inputmode="decimal"')}${f("chieuCao", "Chiều cao tối đa (m)", 'inputmode="decimal"')}${f("luiSau", "Lùi sau (m)", 'inputmode="decimal"')}${f("dtXD", "DT xây dựng (m²)", 'inputmode="decimal"')}${f("tangTT", "Số tầng xây được", 'inputmode="numeric"')}${f("sanTT", "Tổng DT sàn (m²)", 'inputmode="decimal"')}</div>
@@ -991,13 +993,21 @@ function parseSo(raw) {
   o.dtSan = nb(m(/di[ệe]n\s*t[íi]ch\s*s[àa]n\s*[:.]?\s*([\d.,]+)\s*m/i));
   const fl = m(/s[ốo]\s*t[ầa]ng\s*[:.]?\s*(\d+)/i);
   o.soSeri = m(/\b([A-Z]{2}\s?\d{6,8})\b/);
+  const ht = m(/h[ìi]nh\s*th[ứu]c\s*s[ửu]\s*d[ụu]ng\s*[:.]?\s*(s[ửu]\s*d[ụu]ng\s*(?:ri[êe]ng|chung))/i);
+  if (/chung/i.test(ht)) o.hinhThuc = "Sổ chung (đồng sử dụng, nhiều người tên trên sổ)"; else if (/ri[êe]ng/i.test(ht)) o.hinhThuc = "Sổ riêng, 1 thửa";
+  const codes = [...t.matchAll(/\b(ODT|ONT|CLN|HNK|LUK|LUC|BHK|NTS|TMD|SKC|RSX)\b[^\d\n]{0,25}?([\d.,]+)\s*m/g)].map(x => `${x[1]} ${nb(x[2])}`);
+  if (codes.length) o.maDat = [...new Set(codes)].join("; ");
+  const hasO = /\b(ODT|ONT)\b|đ[ấa]t\s*[ởo]/i.test(o.mucDich || t), hasN = /\b(CLN|HNK|LUK|LUC|BHK|NTS|RSX)\b|tr[ồo]ng\s*c[âa]y|n[ôo]ng\s*nghi[ệe]p|tr[ồo]ng\s*l[úu]a/i.test(o.mucDich || "");
+  if (hasO && hasN) o.loaiDat = "Đất ở + đất nông nghiệp"; else if (hasO && o.mucDich) o.loaiDat = "Toàn bộ đất ở (ODT/ONT)"; else if (hasN) o.loaiDat = "Toàn bộ đất nông nghiệp (CLN, HNK, LUK…)";
+  const tc = [...t.matchAll(/(x[óo]a\s*(?:đ[ăa]ng\s*k[ýy]\s*)?th[ếe]\s*ch[ấa]p|gi[ảa]i\s*ch[ấa]p)|th[ếe]\s*ch[ấa]p\s*(?:b[ằa]ng\s*quy[ềe]n[^\n]{0,40})?t[ạa]i\s*(ng[âa]n\s*h[àa]ng[^\n,;.]{0,50})/gi)];
+  if (tc.length) { const last = tc[tc.length - 1]; if (last[1]) o.theChap = "Đã xoá thế chấp (có ghi trên sổ)"; else { o.theChap = "Đang thế chấp ngân hàng"; o.nganHang = last[2].replace(/\s+/g, " ").replace(/\s+(theo|h[ồo]\s*s[ơo]|s[ốo]|ng[àa]y)\b.*$/i, "").trim(); } }
   for (const k of Object.keys(o)) if (!o[k]) delete o[k];
   if (fl) o._floors = fl;
   return o;
 }
 function applySo(text) {
   const o = parseSo(text), d = draft, got = [];
-  const names = { soTo: "tờ", soThua: "thửa", dtSo: "diện tích", dtOdt: "đất ở", soAddr: "địa chỉ", mucDich: "mục đích", thoiHan: "thời hạn", nguonGoc: "nguồn gốc", dtSan: "DT sàn", soSeri: "seri" };
+  const names = { soTo: "tờ", soThua: "thửa", dtSo: "diện tích", dtOdt: "đất ở", soAddr: "địa chỉ", mucDich: "mục đích", thoiHan: "thời hạn", nguonGoc: "nguồn gốc", dtSan: "DT sàn", soSeri: "seri", hinhThuc: "sổ riêng/chung", maDat: "loại đất", loaiDat: "đất ở/nông nghiệp", theChap: "thế chấp", nganHang: "ngân hàng" };
   for (const [k, v] of Object.entries(o)) if (names[k]) { d[k] = v; got.push(names[k]); }
   if (o.dtSo && !num(d.area)) d.area = o.dtSo;
   if (o._floors && !num(d.floors)) d.floors = o._floors;
@@ -1314,6 +1324,7 @@ function gisApply(j) {
     const p = {}, v = k => r[k] != null && String(r[k]).trim() !== "" ? String(r[k]).trim() : "";
     const nb = k => { const x = v(k).replace(",", ".").match(/\d+(?:\.\d+)?/); return x ? x[0] : ""; };
     if (v("soTo") && !l.soTo) p.soTo = v("soTo"); if (v("soThua") && !l.soThua) p.soThua = v("soThua");
+    if (v("soTo")) { p.gisTo = v("soTo"); p.gisThua = v("soThua"); }
     const op = opKey(v("oPho") || v("kyHieuLoDat")) || dvoKey(v("oPho") || v("kyHieuLoDat")); if (op && !(dvoKey(op) && opKey(l.oPho))) p.oPho = op;
     for (const k of ["mdGIS", "tangGIS", "hsdGIS", "loGioi", "chieuCao"]) if (nb(k)) p[k] = nb(k);
     if (v("chucNang")) { const g = parseGIS("Chức năng: " + v("chucNang")); if (g.chucNang) p.chucNang = g.chucNang; }
@@ -1398,10 +1409,105 @@ function qaList(l) {
   Q.push(["Khu này có ngập không, an ninh thế nào?", `Dạ, ${l.rateNote ? `theo khảo sát của em: ${l.rateNote.slice(0, 160)}. ` : ""}em khuyên anh/chị xem thêm một lần vào buổi tối hoặc sau cơn mưa lớn để đánh giá thực tế; em sẵn sàng dẫn đi. Em cũng hỏi giúp hàng xóm, tổ dân phố về tình hình khu vực.`]);
   if (l.dir) Q.push(["Nhà hướng gì?", `Dạ, nhà hướng ${l.dir}. Anh/chị cho em xin năm sinh của người đứng tên, em tham khảo thêm hướng hợp tuổi gửi anh/chị.`]);
   Q.push(["Vay ngân hàng được không, bao nhiêu?", so ? `Dạ được. Nhà có sổ nên các ngân hàng thường cho vay đến khoảng 70% giá trị định giá, thời hạn có thể 15–25 năm (giá định giá thường thấp hơn giá mua). Em giới thiệu anh/chị cán bộ ngân hàng để định giá và báo hạn mức cụ thể trước khi đặt cọc.` : `Dạ, với pháp lý hiện tại (${l.legal || "chưa rõ"}) ngân hàng khó cho vay thế chấp chính căn này. Anh/chị cần vay thì em tư vấn căn có sổ riêng phù hợp hơn.`]);
-  Q.push(["Thuế phí sang tên ai chịu?", "Dạ, theo thông lệ: bên bán nộp thuế thu nhập cá nhân 2% giá chuyển nhượng, bên mua nộp lệ phí trước bạ 0,5%, phí công chứng tính theo biểu phí. Tuy vậy hai bên có thể thoả thuận khác và ghi rõ trong hợp đồng đặt cọc. Lúc làm thủ tục em kiểm tra lại mức thuế, phí mới nhất để anh/chị không bất ngờ."]);
+  Q.push(["Thuế phí sang tên ai chịu?", "Dạ, theo thông lệ: bên bán nộp thuế thu nhập cá nhân 2% giá chuyển nhượng, bên mua nộp lệ phí trước bạ 0,5%, phí công chứng tính theo biểu phí (mức thuế phí có thể thay đổi theo luật mới, em kiểm tra lại với công chứng trước khi ký). Tuy vậy hai bên có thể thoả thuận khác và ghi rõ trong hợp đồng đặt cọc. Lúc làm thủ tục em kiểm tra lại mức thuế, phí mới nhất để anh/chị không bất ngờ."]);
+  /* Pháp lý khách hay hỏi, soạn theo các ô pháp lý của căn */
+  const S0 = num(l.dtSo) || num(l.area), od0 = num(l.dtOdt);
+  Q.push(["Bao nhiêu thổ cư, có đất nông nghiệp không?", od0 && S0 ? (od0 >= S0 - 0.5 ? `Dạ, toàn bộ ${S0} m² là đất ở (thổ cư)${l.maDat ? ` (${l.maDat})` : ""}, xây nhà được trên cả lô theo quy hoạch.` : `Dạ, lô ${S0} m² có ${od0} m² đất ở, còn ${(S0 - od0).toFixed(0)} m² là đất nông nghiệp${l.maDat ? ` (${l.maDat})` : ""}. Phần đất ở xây nhà được ngay; phần nông nghiệp muốn xây phải xin chuyển mục đích và nộp tiền sử dụng đất, em ước tính giúp anh/chị trước khi quyết.`) : /nông nghiệp/i.test(l.loaiDat || "") ? `Dạ, ${l.loaiDat.toLowerCase()}. Em gửi anh/chị ảnh trang sổ ghi mục đích sử dụng và ước tính chi phí chuyển mục đích.` : "Dạ, em kiểm tra trang sổ phần mục đích sử dụng (ODT là đất ở đô thị, CLN, HNK là đất nông nghiệp) rồi báo anh/chị chính xác diện tích thổ cư."]);
+  Q.push(["Sổ riêng hay sổ chung? Ai đứng tên?", l.hinhThuc ? `Dạ, ${l.hinhThuc.toLowerCase()}${l.dungTen ? `, ${({ "Cá nhân (độc thân)": "một người đứng tên", "Vợ chồng / tài sản chung": "hai vợ chồng đứng tên", "Nhiều người (thừa kế, đồng sở hữu)": "nhiều người cùng đứng tên", "Hộ gia đình (cấp trước 2024)": "cấp cho hộ gia đình", "Công ty": "công ty đứng tên" })[l.dungTen] || l.dungTen.toLowerCase()}` : ""}.${/chung|vi bằng/i.test(l.hinhThuc) ? " Sổ chung thì cần đủ chữ ký các đồng sở hữu hoặc tách thửa trước khi công chứng; em sẽ làm rõ điều này trước khi anh/chị đặt cọc." : " Công chứng sang tên bình thường."}${/Vợ chồng/.test(l.dungTen || "") ? " Tài sản chung vợ chồng nên lúc ký cả hai vợ chồng chủ nhà cùng ký." : ""}` : "Dạ, em kiểm tra sổ và báo anh/chị: sổ riêng hay chung, mấy người đứng tên, để biết khi ký cần những ai."]);
+  Q.push(["Nhà có đang thế chấp ngân hàng không?", /Đang thế chấp/.test(l.theChap || "") ? `Dạ, sổ đang thế chấp${l.nganHang ? ` tại ${l.nganHang}` : " ngân hàng"}. Cách làm an toàn: anh/chị đặt cọc, hai bên cùng ra ngân hàng tất toán khoản vay (hoặc ngân hàng của anh/chị giải ngân trả nợ thay), ngân hàng xoá thế chấp, trả sổ rồi mới công chứng. Các bước này ghi rõ trong hợp đồng cọc, tiền không đi qua tay ai khác.` : /Không thế chấp|Đã xoá/.test(l.theChap || "") ? "Dạ, sổ không thế chấp (đã kiểm tra trang biến động của sổ). Trước khi cọc em vẫn nhờ công chứng tra cứu ngăn chặn cho chắc." : "Dạ, em xem trang 3, 4 của sổ (phần biến động) và nhờ công chứng tra cứu, báo anh/chị trước khi đặt cọc."]);
+  if (l.type !== "Đất nền") Q.push(["Nhà đã hoàn công chưa?", /đã hoàn công/i.test(l.hoanCong || "") || num(l.dtSan) ? `Dạ, nhà đã được ghi nhận trên sổ${num(l.dtSan) ? ` (diện tích sàn ${l.dtSan} m²)` : ""}, ngân hàng định giá cả nhà lẫn đất.` : /chưa hoàn công/i.test(l.hoanCong || "") ? "Dạ, nhà có giấy phép nhưng chưa hoàn công nên sổ chưa ghi nhận nhà. Ngân hàng thường chỉ định giá phần đất. Hai bên thoả thuận ai làm hoàn công, em hỗ trợ thủ tục." : /không phép|sai phép/i.test(l.hoanCong || "") ? "Dạ, nhà xây chưa đúng giấy phép, giá trị chủ yếu tính theo đất. Em nói rõ để anh/chị cân nhắc." : "Dạ, em kiểm tra sổ xem nhà đã được ghi nhận chưa và báo anh/chị."]);
+  Q.push(["Có tranh chấp, bị ngăn chặn hay dính lộ giới không?", `${/Đã kiểm tra/.test(l.tranhChap || "") ? "Dạ, em đã kiểm tra: không tranh chấp, không bị ngăn chặn giao dịch." : "Dạ, trước khi anh/chị cọc em nhờ văn phòng công chứng tra cứu ngăn chặn theo số sổ và hỏi phường, hàng xóm về tranh chấp ranh đất, lối đi."}${num(l.dtLoGioi) ? ` Lô có khoảng ${l.dtLoGioi} m² vướng lộ giới / quy hoạch, phần này không xây mới được, khi mở đường được bồi thường.` : l.loGioi ? ` Lộ giới đường trước nhà ${l.loGioi} m theo quy hoạch.` : ""}`]);
+  if (/uỷ quyền|thừa kế/.test(l.nguoiBan || "")) Q.push(["Ai ký bán? Mua qua uỷ quyền có an toàn không?", /uỷ quyền/.test(l.nguoiBan) ? "Dạ, người bán ký theo hợp đồng uỷ quyền công chứng. Em kiểm tra phạm vi (có quyền bán, nhận tiền), thời hạn, và gọi xác nhận trực tiếp với chủ sổ. An toàn nhất là chủ sổ ký trực tiếp hoặc tiền thanh toán vào tài khoản chủ sổ." : "Dạ, nhà là tài sản thừa kế: các đồng thừa kế phải khai nhận / thoả thuận phân chia di sản và cập nhật sổ trước khi bán. Em liệt kê đủ người cần ký cho anh/chị."]);
+  if (l.type !== "Căn hộ") Q.push(["Mua về tách thửa / chia lô được không?", /Đã tách/.test(l.tachThua || "") ? "Dạ, lô đã có sổ riêng." : /Tách được/.test(l.tachThua || "") ? "Dạ, lô đủ diện tích và bề rộng tối thiểu để tách thửa theo quy định của TP.HCM. Khi làm cần đo đạc, nộp hồ sơ ở bộ phận một cửa; em giới thiệu đơn vị đo đạc." : /Không tách/.test(l.tachThua || "") ? "Dạ, lô này không đủ điều kiện tách thửa, anh/chị mua để ở hoặc giữ nguyên lô." : "Dạ, tách thửa phụ thuộc diện tích, bề rộng tối thiểu và quy hoạch của từng khu. Em kiểm tra cụ thể theo quy định hiện hành của TP.HCM rồi báo anh/chị."]);
+  Q.push(["Làm sao biết sổ thật, không bị lừa?", "Dạ, em xin bản sao sổ đủ các trang, đối chiếu tờ, thửa, diện tích với lô đất thật và bản đồ GIS. Trước khi cọc, mình nhờ văn phòng công chứng tra cứu ngăn chặn, hoặc nộp phiếu yêu cầu cung cấp thông tin đất đai ở Văn phòng đăng ký đất đai để xác nhận sổ thật, ai đứng tên, có thế chấp không. Sổ mẫu mới có mã QR thì quét để đối chiếu. Tiền cọc chuyển khoản vào tài khoản chủ sổ, có hợp đồng cọc rõ ràng."]);
   Q.push(["Thủ tục đặt cọc, thanh toán thế nào?", "Dạ, sau khi thống nhất giá, hai bên ký hợp đồng đặt cọc (thường 5–10% giá trị), ghi rõ giá, thời hạn công chứng, ai chịu thuế phí, tình trạng nhà bàn giao. Trước khi cọc mình kiểm tra sổ, quy hoạch, tình trạng thế chấp. Công chứng xong thanh toán phần còn lại, nên chuyển khoản qua ngân hàng, rồi nộp hồ sơ sang tên. Em theo sát từng bước cho anh/chị."]);
   Q.push(["Khi nào xem nhà được?", `Dạ, anh/chị cho em xin khung giờ thuận tiện, em hẹn chủ nhà và dẫn anh/chị đi xem ngay trong ngày.${call ? ` Anh/chị liên hệ ${call} (Zalo cùng số).` : ""}`]);
   return Q;
+}
+/* ---------- Pháp lý thửa đất / tài sản ----------
+   Các ô anh tự chọn khi xem sổ, hỏi chủ; app dò rủi ro, đối chiếu số liệu sổ ↔ toạ độ ↔ GIS, soạn câu trả lời khách.
+   Không phán sổ thật hay giả: chỉ cơ quan đăng ký đất đai và công chứng mới xác nhận được. */
+const PL = {
+  loaiDat: ["", "Toàn bộ đất ở (ODT/ONT)", "Đất ở + đất nông nghiệp", "Toàn bộ đất nông nghiệp (CLN, HNK, LUK…)", "Đất thương mại dịch vụ (TMD)", "Đất dự án / khác"],
+  hinhThuc: ["", "Sổ riêng, 1 thửa", "Sổ chung (đồng sử dụng, nhiều người tên trên sổ)", "Sổ chung, chia bằng vi bằng / giấy tay", "Sổ tổng của dự án (chưa tách)", "Chưa có sổ"],
+  dungTen: ["", "Cá nhân (độc thân)", "Vợ chồng / tài sản chung", "Nhiều người (thừa kế, đồng sở hữu)", "Hộ gia đình (cấp trước 2024)", "Công ty"],
+  nguoiBan: ["", "Chủ trên sổ trực tiếp ký", "Bán qua hợp đồng uỷ quyền", "Người thừa kế (chưa khai nhận)", "Chưa rõ"],
+  mauSo: ["", "Sổ đỏ cũ (trước 12/2009)", "Sổ hồng mẫu 2009–2014", "Sổ hồng mẫu 2014–7/2024", "Mẫu mới từ 8/2024 (có mã QR)"],
+  theChap: ["", "Không thế chấp", "Đang thế chấp ngân hàng", "Đã xoá thế chấp (có ghi trên sổ)"],
+  hoanCong: ["", "Nhà đã ghi nhận trên sổ (đã hoàn công)", "Có giấy phép, chưa hoàn công", "Xây không phép / sai phép", "Đất trống, không áp dụng"],
+  tachThua: ["", "Đã tách sổ riêng", "Tách được (đủ diện tích, bề rộng tối thiểu)", "Không tách được", "Chưa kiểm tra"],
+  tranhChap: ["", "Đã kiểm tra: không tranh chấp, không ngăn chặn", "Có tranh chấp / ngăn chặn", "Chưa kiểm tra"],
+  thuePhi: ["", "Thông lệ: bán chịu thuế TNCN, mua chịu trước bạ", "Bên mua bao thuế phí", "Bên bán bao thuế phí", "Thoả thuận khác"],
+};
+const PL_LBL = { loaiDat: "Loại đất", hinhThuc: "Hình thức sổ", dungTen: "Người đứng tên", nguoiBan: "Người ký bán", mauSo: "Mẫu sổ", theChap: "Thế chấp / vay", hoanCong: "Nhà trên đất", tachThua: "Tách thửa", tranhChap: "Tranh chấp, ngăn chặn", thuePhi: "Thuế phí" };
+const PL_TXT = [["maDat", "Ký hiệu loại đất trên sổ", 'placeholder="VD ODT 60; CLN 40"'], ["namCap", "Năm cấp sổ", 'inputmode="numeric"'], ["nganHang", "Ngân hàng đang thế chấp", ""], ["noVay", "Dư nợ còn lại (tỷ)", 'inputmode="decimal"'], ["dtLoGioi", "DT vướng lộ giới / QH (m²)", 'inputmode="decimal"'], ["plNote", "Ghi chú pháp lý", 'placeholder="VD: còn nợ tiền sử dụng đất, sổ cấp sai diện tích…"']];
+const plHas = l => Object.keys(PL).some(k => l[k]) || PL_TXT.some(([k]) => l[k]);
+function plForm(d) {
+  const s = (k) => `<div><label>${PL_LBL[k]}</label><select data-f="${k}">${opts(PL[k], d[k] || "")}</select></div>`;
+  return `<details class="more" data-sec="pl" ${openSecs.has("pl") || plHas(d) ? "open" : ""}><summary>⚖️ Pháp lý chi tiết: loại đất, sổ riêng/chung, vay, hoàn công…</summary>
+<p class="note">Chọn theo sổ và lời chủ nhà. Để trống = chưa rõ. App tự dò rủi ro và soạn câu trả lời khách theo các ô này.</p>
+<div class="g2">${["loaiDat", "hinhThuc", "dungTen", "nguoiBan", "mauSo", "theChap", "hoanCong", "tachThua", "tranhChap", "thuePhi"].map(s).join("")}</div>
+<div class="g2">${PL_TXT.map(([k, t, x]) => f(k, t, x)).join("")}</div></details>`;
+}
+/* Đối chiếu số liệu: sổ ↔ toạ độ góc ↔ tin rao ↔ GIS. Lệch nhiều = phải hỏi lại / kiểm tra kỹ (không kết luận sổ giả). */
+function soCheck(l) {
+  const out = [], S = num(l.dtSo), od = num(l.dtOdt), nam = num(l.namCap);
+  if (S && (l.soPts || []).length >= 3) { const A = ptsArea(l.soPts), p = Math.abs(A - S) / S * 100; out.push(p > 5 ? ["bad", `Diện tích theo toạ độ góc ≈ ${A.toFixed(1)} m², sổ ghi ${S} m² (lệch ${p.toFixed(0)}%). Kiểm tra lại bảng toạ độ hoặc sổ cấp sai, có thể phải đo đạc lại.`] : ["ok", `Diện tích theo toạ độ góc ≈ ${A.toFixed(1)} m² khớp sổ (${S} m²).`]); }
+  if (S && num(l.area) && Math.abs(num(l.area) - S) / S > 0.1) out.push(["warn", `Tin rao ghi ${l.area} m², sổ ghi ${S} m²: báo khách theo sổ, hỏi chủ phần chênh (đất chưa công nhận, lấn chiếm, vướng lộ giới?).`]);
+  if (S && num(l.w) && num(l.l) && Math.abs(num(l.w) * num(l.l) - S) / S > 0.15) out.push(["warn", `Ngang × dài (${l.w} × ${l.l} = ${(num(l.w) * num(l.l)).toFixed(0)} m²) lệch sổ ${S} m²: lô có thể không vuông, đo lại khi khảo sát.`]);
+  if (od && S && od > S + 0.5) out.push(["bad", `Đất ở ${od} m² lớn hơn tổng diện tích sổ ${S} m²: số liệu sai, kiểm tra lại.`]);
+  if (nam) {
+    if (/QR/.test(l.mauSo || "") && nam < 2024) out.push(["bad", `Sổ mẫu mới có mã QR nhưng năm cấp ${nam}: mẫu có QR chỉ cấp từ 8/2024 (Luật Đất đai 2024). Hỏi lại: sổ cấp đổi hay ghi nhầm năm?`]);
+    if (/trước 12\/2009/.test(l.mauSo || "") && nam > 2010) out.push(["bad", `Ghi sổ đỏ cũ nhưng năm cấp ${nam}: sổ đỏ mẫu cũ không còn cấp sau 12/2009. Kiểm tra lại.`]);
+    if (nam > new Date().getFullYear()) out.push(["bad", `Năm cấp ${nam} chưa tới.`]);
+  }
+  if (l.soAddr && l.ward && !norm(l.soAddr).includes(norm(String(l.ward).replace(/\s*\(cũ\)/, "")).replace(/^phuong /, ""))) out.push(["warn", `Địa chỉ trên sổ (“${l.soAddr.slice(0, 60)}”) không có tên phường ${l.ward}. Sổ cũ có thể ghi xã/phường trước sáp nhập; nếu không phải thì hỏi lại.`]);
+  if (l.gisTo && l.soTo && (String(l.gisTo) !== String(l.soTo) || String(l.gisThua) !== String(l.soThua))) out.push(["bad", `GIS tại vị trí ghim ra tờ ${l.gisTo} thửa ${l.gisThua}, sổ ghi tờ ${l.soTo} thửa ${l.soThua}. Ghim lệch hoặc sổ không phải thửa này: kiểm tra tại thực địa.`]);
+  return out;
+}
+function plRisk(l) {
+  const r = [], S = num(l.dtSo) || num(l.area), od = num(l.dtOdt), c = buildCalc(l);
+  const add = (lv, t, todo) => r.push([lv, t, todo]);
+  if (/vi bằng|giấy tay/i.test(l.hinhThuc || "") || l.legal === "Vi bằng") add("bad", "Mua bằng vi bằng / giấy tay: vi bằng chỉ ghi nhận sự kiện, không thay hợp đồng công chứng, không sang tên được. Rủi ro mất tiền, bị một nhà bán cho nhiều người.", "Chỉ nên mua khi đã tách sổ riêng. Nếu khách vẫn mua: giá phải thấp hẳn, khách tự chịu rủi ro, ghi rõ bằng văn bản.");
+  else if (/Sổ chung/.test(l.hinhThuc || "") || l.legal === "Sổ chung") add("warn", "Sổ chung: bán phải có đủ chữ ký tất cả người trên sổ, hoặc phải tách thửa trước.", "Hỏi chủ: sổ mấy người đứng tên, ai đồng ý bán, tách thửa được không. Xin bản sao sổ đủ các trang.");
+  if (/Sổ tổng/.test(l.hinhThuc || "") || l.legal === "Đang làm sổ") add("warn", "Chưa có sổ riêng: thời gian ra sổ, chi phí, nghĩa vụ tài chính chưa chắc.", "Xin văn bản của chủ đầu tư / cơ quan về tiến độ ra sổ; ghi trách nhiệm ra sổ vào hợp đồng.");
+  if (/nông nghiệp/i.test(l.loaiDat || "") || (od && S && od < S - 0.5)) add("warn", `${od && S ? `Đất ở ${od} m² / ${S} m², còn ${(S - od).toFixed(0)} m² đất nông nghiệp` : "Có đất nông nghiệp"}: phần nông nghiệp không được xây nhà, muốn xây phải xin chuyển mục đích và nộp tiền sử dụng đất (tính theo bảng giá đất hiện hành, có thể rất lớn).`, "Hỏi phần nông nghiệp có nằm trong quy hoạch đất ở để chuyển mục đích được không (tra GIS), ước tiền chuyển mục đích trước khi báo giá cho khách.");
+  if (/Toàn bộ đất nông nghiệp/.test(l.loaiDat || "")) add("bad", "Toàn bộ đất nông nghiệp: chưa được xây nhà. Giá trị phụ thuộc vào việc có chuyển lên đất ở được hay không.", "Tra quy hoạch: đất ở thì có thể chuyển mục đích; cây xanh, giao thông… thì không. Nói rõ với khách.");
+  if (/Đang thế chấp/.test(l.theChap || "")) add("warn", `Sổ đang thế chấp${l.nganHang ? ` tại ${l.nganHang}` : ""}${num(l.noVay) ? `, dư nợ khoảng ${l.noVay} tỷ` : ""}: phải giải chấp trước khi công chứng sang tên.`, "Cách an toàn: khách đặt cọc → cùng chủ ra ngân hàng tất toán khoản vay (hoặc ngân hàng bên mua giải ngân trả nợ) → ngân hàng trả sổ, xoá thế chấp → công chứng. Ghi rõ các bước, thời hạn vào hợp đồng cọc.");
+  if (/uỷ quyền/.test(l.nguoiBan || "")) add("warn", "Bán qua uỷ quyền: hợp đồng uỷ quyền hết hiệu lực khi người uỷ quyền mất hoặc huỷ uỷ quyền; phạm vi uỷ quyền phải có quyền bán, nhận tiền.", "Xem hợp đồng uỷ quyền bản công chứng: phạm vi, thời hạn. Gọi xác nhận trực tiếp với chủ sổ. Tốt nhất chủ sổ ký trực tiếp.");
+  if (/thừa kế/i.test(l.nguoiBan || "") || /Nhiều người/.test(l.dungTen || "")) add("warn", "Nhiều người có quyền (thừa kế, đồng sở hữu): cần đủ người ký, nếu là thừa kế phải khai nhận / thoả thuận phân chia di sản và cập nhật sổ trước.", "Liệt kê đủ người có quyền, xem văn bản khai nhận thừa kế; người ở xa phải uỷ quyền công chứng.");
+  if (/Vợ chồng/.test(l.dungTen || "")) add("info", "Tài sản chung vợ chồng: cả hai vợ chồng cùng ký hợp đồng.", "Xin giấy đăng ký kết hôn; ly hôn thì cần bản án / thoả thuận chia tài sản.");
+  if (/Hộ gia đình/.test(l.dungTen || "")) add("warn", "Sổ cấp cho hộ gia đình: các thành viên có chung quyền sử dụng đất lúc cấp sổ đều phải đồng ý bán.", "Hỏi danh sách thành viên hộ lúc cấp sổ; công chứng viên sẽ yêu cầu đủ chữ ký hoặc văn bản đồng ý.");
+  if (/Có tranh chấp/.test(l.tranhChap || "")) add("bad", "Đang có tranh chấp / ngăn chặn: không công chứng được.", "Dừng giao dịch đến khi giải quyết xong, có văn bản gỡ ngăn chặn.");
+  else if (!/Đã kiểm tra/.test(l.tranhChap || "")) add("info", "Chưa kiểm tra tranh chấp, ngăn chặn giao dịch.", "Trước khi cọc: nhờ văn phòng công chứng tra cứu ngăn chặn theo số sổ; hỏi UBND phường, hàng xóm về tranh chấp ranh, lối đi.");
+  if (/không phép|sai phép/i.test(l.hoanCong || "")) add("warn", "Nhà xây không phép / sai phép: có thể bị xử phạt, khó hoàn công, ngân hàng định giá thấp hoặc chỉ tính đất.", "Báo khách giá trị chủ yếu là đất; hỏi khả năng hợp thức hoá.");
+  else if (/chưa hoàn công/i.test(l.hoanCong || "")) add("info", "Nhà chưa hoàn công: sổ chưa ghi nhận nhà, vay ngân hàng thường chỉ định giá phần đất.", "Hỏi chủ có giấy phép xây dựng, bản vẽ không; chi phí, thời gian hoàn công ai chịu.");
+  if (num(l.dtLoGioi)) add("warn", `Vướng lộ giới / quy hoạch khoảng ${l.dtLoGioi} m²: phần này không được xây mới, khi mở đường được bồi thường theo giá nhà nước.`, `Báo khách diện tích sử dụng thật còn khoảng ${S ? (S - num(l.dtLoGioi)).toFixed(0) : "?"} m².`);
+  if (c && c.op && !c.op.o) add("bad", `Ô phố ${opCode(c.op.k)} là đất ${c.op.cnTen}, không phải đất nhóm nhà ở.`, "Thường chỉ được sửa chữa, cải tạo; khi thực hiện quy hoạch có thể bị thu hồi. Nói rõ với khách.");
+  if (/Không tách được/.test(l.tachThua || "")) add("info", "Không tách thửa được: khách mua để chia lô bán lại sẽ không làm được.", "");
+  if (l.plNote) add("info", l.plNote, "");
+  return r;
+}
+const SO_TEST = [
+  ["Mẫu sổ đúng thời kỳ", "Sổ đỏ (bìa đỏ) cấp trước 12/2009; sổ hồng mẫu 2009 (Thông tư 17/2009) và 2014 (Thông tư 23/2014); từ 8/2024 mẫu mới có mã QR (Luật Đất đai 2024). Năm cấp phải khớp mẫu."],
+  ["Mã QR (sổ mẫu mới)", "Quét QR bằng camera: phải mở ra trang của cơ quan nhà nước (tên miền .gov.vn) với thông tin khớp sổ. Không ra, ra trang lạ hoặc thông tin lệch là dấu hiệu nguy hiểm."],
+  ["Số seri phôi, số vào sổ cấp GCN", "Seri phôi 2 chữ cái + 6 số (VD CS 123456) in ở trang 1; số vào sổ cấp GCN ghi ở trang 2 (VD CS01234). Chụp lại để công chứng / văn phòng đăng ký tra."],
+  ["Chất lượng phôi, con dấu", "Phôi thật in hoa văn, màu đều, sắc nét; con dấu đỏ của cơ quan cấp (UBND quận/huyện hoặc Sở TN-MT / VPĐKĐĐ) tròn, chữ rõ, không lem; chữ ký người có thẩm quyền ký trực tiếp. Sờ thấy bề mặt giấy đặc biệt, không phải giấy in thường."],
+  ["Trang 3, 4 (biến động)", "Xem đủ các trang: thế chấp, xoá thế chấp, chuyển nhượng, tách thửa có ghi và đóng dấu. Sổ đã chuyển nhượng cho người khác mà chưa ghi là rủi ro."],
+  ["Đối chiếu thực địa", "Tờ / thửa / diện tích / toạ độ góc phải khớp lô đất thật và trang GIS. App đối chiếu sẵn ở phần trên khi anh đọc sổ, ghim vị trí."],
+  ["Cách chắc chắn nhất", "1) Xin bản sao sổ, nhờ văn phòng công chứng tra cứu ngăn chặn và kiểm tra trước khi cọc. 2) Nộp phiếu yêu cầu cung cấp thông tin đất đai tại Chi nhánh Văn phòng đăng ký đất đai TP Thủ Đức (hoặc qua Cổng dịch vụ công): biết sổ có thật, ai đứng tên, đang thế chấp hay không. 3) Không chuyển tiền cọc lớn trước khi có kết quả."],
+];
+function plBlock(l) {
+  const rows = [["Pháp lý", l.legal], ...Object.keys(PL).map(k => [PL_LBL[k], l[k]]), ["Ký hiệu loại đất", l.maDat], ["Năm cấp sổ", l.namCap], ["Ngân hàng", l.nganHang], ["Dư nợ", num(l.noVay) ? l.noVay + " tỷ" : ""], ["DT vướng lộ giới / QH", num(l.dtLoGioi) ? l.dtLoGioi + " m²" : ""]].filter(x => x[1]);
+  const risk = plRisk(l), chk = soCheck(l), ic = { bad: "⛔", warn: "⚠️", info: "ℹ️", ok: "✅" };
+  const miss = ["loaiDat", "hinhThuc", "dungTen", "theChap", "tranhChap"].filter(k => !l[k]).map(k => PL_LBL[k].toLowerCase());
+  return `<h3>⚖️ Pháp lý</h3>${rows.length ? `<div class="scroll"><table>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td style="white-space:normal">${esc(v)}</td></tr>`).join("")}</table></div>` : ""}
+${miss.length ? `<p class="note">Chưa rõ: ${esc(miss.join(", "))}. <a href="#" data-act="editPL">Bổ sung pháp lý</a></p>` : `<p class="note"><a href="#" data-act="editPL">Sửa pháp lý</a></p>`}
+${risk.length ? `<div class="pl-risk">${risk.map(([lv, t, todo]) => `<div class="pl-r ${lv}"><b>${ic[lv]} ${esc(t)}</b>${todo ? `<div class="note">→ ${esc(todo)}</div>` : ""}</div>`).join("")}</div>` : ""}
+<details class="more"><summary>🔍 Kiểm tra sổ thật / giả, đối chiếu số liệu</summary>
+<div class="warn">App không xác định được sổ thật hay giả qua ảnh. Phần dưới giúp anh phát hiện dấu hiệu bất thường; xác nhận chắc chắn phải qua văn phòng đăng ký đất đai hoặc công chứng.</div>
+${chk.length ? `<h4>Đối chiếu tự động</h4>${chk.map(([lv, t]) => `<div class="pl-r ${lv}">${ic[lv]} ${esc(t)}</div>`).join("")}` : `<p class="note">Chưa đủ số liệu để đối chiếu. Đọc sổ (có bảng toạ độ) và nhập năm cấp, mẫu sổ để app so.</p>`}
+<h4>Tự kiểm tra khi cầm sổ</h4>${SO_TEST.map(([t, d]) => `<div class="log"><b>${esc(t)}</b><div>${esc(d)}</div></div>`).join("")}</details>`;
 }
 function qaBlock(l) {
   const Q = qaList(l);
@@ -1772,7 +1878,7 @@ document.addEventListener("click", async e => {
     case "quickQH": QT = { id: "_quick" }; openSheet({ kind: "QH", id: "_quick" }); break;
     case "quickGps": locate((pos, acc) => { QT = { ...(QT || { id: "_quick" }), lat: +pos.lat.toFixed(6), lng: +pos.lng.toFixed(6), acc }; delete QT.soPts; if (sheet && sheet.id === "_quick") renderSheet(); }); break;
     case "quickSave": { const q = QT || {}; const { id, acc, ...f } = q; draft = { ...blankL(), alley: "Chưa rõ", legal: "Khác", ownerType: "Chưa rõ", ...f, approx: false, surveyDate: f.surveyDate || (acc != null ? today() : "") }; openSheet({ kind: "editL" }); toast("Anh điền giá, loại hẻm… rồi Lưu."); break; }
-    case "saveGis": if (sheet.id === "_quick") { if (gisParsed) Object.assign(QT, gisParsed); toast("Đã ghi kết quả. Bấm “Lưu thành căn mới” để giữ lại."); renderSheet(); break; } { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
+    case "saveGis": if (sheet.id === "_quick") { if (gisParsed) Object.assign(QT, gisParsed); toast("Đã ghi kết quả. Bấm “Lưu thành căn mới” để giữ lại."); renderSheet(); break; } { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; if (f2.soTo) { f2.gisTo = f2.soTo; f2.gisThua = f2.soThua; if (l.soTo) { delete f2.soTo; delete f2.soThua; } } patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
     case "fbL": { const l = find(L, sheet.id); if (l) { try { await navigator.clipboard.writeText(fbText(l)); } catch (_) {} delete sharePrep[l.id]; openSheet({ kind: "FB", id: l.id }); prepShare(l); toast("Đã chép bài đăng"); } break; }
@@ -1827,6 +1933,7 @@ document.addEventListener("click", async e => {
     case "pasteClip": try { const v = await navigator.clipboard.readText(); if (v) openParsed(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "newC": draft = blankC("Khách hàng"); openSheet({ kind: "editC" }); break;
     case "newP": draft = blankC("Đầu chủ"); openSheet({ kind: "editC" }); break;
+    case "editPL": e.preventDefault(); openSecs.add("pl"); { const o = find(L, sheet.id); if (!o) break; draft = { ...blankL(), ...structuredClone(o) }; sheet = { kind: "editL", id: o.id }; renderSheet(); setTimeout(() => { const x = document.querySelector('[data-sec="pl"]'); if (x) x.scrollIntoView({ block: "start" }); }, 50); } break;
     case "editL": { const o = find(L, sheet.id); draft = { ...blankL(), ...structuredClone(o) }; sheet = { kind: "editL", id: o.id }; renderSheet(); break; }
     case "editS": { const o = find(S, sheet.id); draft = { ...blankS(), ...structuredClone(o) }; sheet = { kind: "editS", id: o.id }; renderSheet(); break; }
     case "editC": { const o = find(C, sheet.id); draft = { ...blankC(o.role), ...structuredClone(o) }; sheet = { kind: "editC", id: o.id }; renderSheet(); break; }
