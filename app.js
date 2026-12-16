@@ -8,7 +8,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "16/12/2026 d";
+const APP_VER = "16/12/2026 e";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -798,6 +798,7 @@ function detailL() {
   return `<span class="tag st${Math.max(0, STATUS.indexOf(l.status))}">${esc(l.status)}</span><h2 style="margin-top:6px">${esc(l.addr || l.street || "Căn chưa có địa chỉ")}</h2><div class="meta">${esc(l.ward)} · ${esc(l.type)}</div>
 ${photosView(l.photos, "listings")}
 <div class="row" style="margin-top:12px"><button class="btn" data-act="editL">Sửa</button><a class="btn ghost" href="${esc(directions(l))}" target="_blank" rel="noopener">Chỉ đường</a>${l.lat != null ? `<a class="btn ghost" href="${esc(streetView(l))}" target="_blank" rel="noopener">Street View</a>` : ""}<button class="btn ghost" data-act="showOnMap" data-id="${esc(l.id)}">Xem trên bản đồ</button><button class="btn ghost" data-act="shareL">Gửi khách</button><button class="btn ghost" data-act="quyHoach">Tra quy hoạch</button><button class="btn ghost" data-act="calcL">Tính giá</button><button class="btn ghost" data-act="fbL">Đăng Facebook</button>${srcLinks(l, "btn ghost")}${okUrl(l.fbPost) ? `<a class="btn ghost" href="${esc(l.fbPost)}" target="_blank" rel="noopener">Bài Facebook</a>` : ""}</div>
+<div class="row" style="margin-top:6px;flex-wrap:wrap">${l.status === "Đang bán" || l.status === "Đã cọc" ? `<button class="btn sm ghost" data-act="stSet" data-v="Đã bán">✓ Đã bán</button><button class="btn sm ghost" data-act="stSet" data-v="Ngưng">Chủ ngưng bán</button>${l.status === "Đang bán" ? `<button class="btn sm ghost" data-act="stSet" data-v="Đã cọc">Đã cọc</button>` : ""}` : `<span class="note" style="align-self:center">Trạng thái: <b>${esc(l.status)}</b></span><button class="btn sm ghost" data-act="stSet" data-v="Đang bán">Bán lại</button>`}<button class="btn sm ghost" data-act="delL" style="color:#c0392b">🗑 Xoá hẳn</button></div>
 <div class="scroll"><table>${facts.map(f => `<tr><th>${f[0]}</th><td style="white-space:normal">${esc(f[1])}</td></tr>`).join("")}</table></div>
 ${aroundBlock(l)}
 ${buildBlock(l)}
@@ -1715,6 +1716,8 @@ document.addEventListener("click", async e => {
       if (!t) { toast(act === "importClip" ? "Máy không cho đọc bộ nhớ, anh giữ ngón tay vào ô rồi Dán" : "Anh dán danh sách vào ô trước"); break; }
       await importJson(new File([t], "dan.json", { type: "application/json" })); break;
     }
+    case "stSet": { const l = find(L, sheet.id); if (!l || !STATUS.includes(v)) break; patch("listings", l, { status: v, ...(v === "Đã bán" && !l.soldDate ? { soldDate: today() } : {}) }); toast(v === "Đang bán" ? "Đã đưa căn về Đang bán" : `Đã chuyển sang “${v === "Ngưng" ? "Chủ ngưng bán" : v}”. Căn ẩn khỏi kho Đang bán, xem lại ở Lọc thêm → Trạng thái.`, 5000); renderSheet(); renderView(); drawMarkers(); break; }
+    case "delL": { const l = find(L, sheet.id); if (!l) break; if (!confirm("Xoá hẳn căn này cùng ảnh, video, nhật ký? Không khôi phục được.\n\nGợi ý: bấm “Đã bán” / “Chủ ngưng bán” thì căn được ẩn mà vẫn giữ lịch sử, và lần nhập tin sau không bị thêm lại.")) break; (l.photos || []).forEach(p => store.delPhoto(p.path)); (l.videos || []).forEach(x => store.delPhoto(x.path)); store.remove("listings", l.id, onErr); closeSheet(); toast("Đã xoá căn"); break; }
     case "arScan": { const l = find(L, id); if (l) loadAround(l, true); break; }
     case "dvSet": { const l = find(L, id); if (!l || !ALLEYS.includes(v)) break; if (l.alley !== v) { patch("listings", l, { alley: v }); toast("Đã lưu đường vào: " + v); } renderSheet(); drawMarkers(); break; }
     case "arAmen": { const l = find(L, id), t = l && arLine(l); if (!t) { toast("Chưa có tiện ích nào để thêm"); break; } patch("listings", l, { amen: [l.amen, "Gần " + t].filter(Boolean).join("; ").slice(0, 400) }); toast("Đã thêm vào ô Tiện ích"); renderSheet(); break; }
