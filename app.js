@@ -1363,7 +1363,8 @@ const arBusy = new Set();
 function arQuery(lat, lng) {
   const A = r => `(around:${r},${lat},${lng})`;
   return `[out:json][timeout:25];
-(way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]["name"]${A(1000)};way["highway"="construction"]${A(2000)};way["highway"="proposed"]${A(2000)};)->.r;
+(way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]["name"]${A(1000)};way["highway"="construction"]${A(2000)};way["highway"="proposed"]${A(2000)};
+way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|pedestrian|footway|path|steps)$"]${A(DV_R)};)->.r;
 .r out tags geom;
 (nwr["landuse"="construction"]${A(1000)};nwr["building"="construction"]["name"]${A(1000)};
 nwr["landuse"="cemetery"]${A(1000)};nwr["amenity"="grave_yard"]${A(1000)};nwr["historic"="tomb"]${A(500)};
@@ -1380,7 +1381,7 @@ function arClassify(el, p) {
   else { const c = el.center || el; if (c.lat == null) return null; d = dist(p, { lat: c.lat, lng: c.lon }); }
   const n = norm(name);
   if (t.highway === "construction" || t.highway === "proposed") return { g: "xay", name: (name || "Tuyến đường") + (t.highway === "proposed" ? " (quy hoạch)" : " (đang thi công)"), d };
-  if (t.highway) return { g: "duong", name, d, cls: t.highway };
+  if (t.highway) return /^(motorway|trunk|primary|secondary|tertiary)$/.test(t.highway) && name ? { g: "duong", name, d, cls: t.highway } : null;
   if (t.landuse === "construction" || t.building === "construction") return { g: "xay", name: name || "Công trình đang xây dựng", d };
   if (t.landuse === "cemetery" || t.amenity === "grave_yard") return { g: "luuy", name: name || "Nghĩa trang / khu mộ", kind: "Nghĩa trang, mộ", d };
   if (t.historic === "tomb") return { g: "luuy", name: name || "Mộ", kind: "Mộ", d };
@@ -1394,6 +1395,82 @@ function arClassify(el, p) {
   if (t.leisure === "park") return { g: "cv", name, kind: "Công viên", d };
   return null;
 }
+/* ---------- Đường vào: tự gợi ý mặt tiền / hẻm từ vị trí thửa + OpenStreetMap ----------
+   Có toạ độ góc thửa trên sổ: đo từ cạnh thửa ra mép đường (chính xác hơn). Chỉ có ghim: đo từ ghim, coi ghim ở giữa nhà.
+   Mép đường = tim đường trừ nửa bề rộng (lấy thẻ width nếu có, không thì ước theo loại đường).
+   OSM ở TP.HCM hầu như không ghi độ rộng hẻm, nên chỉ gợi ý mặt tiền hay hẻm (kèm tên); hẻm rộng bao nhiêu anh chọn một chạm. */
+const DV_R = 70;
+const DV_HALF = { motorway: 12, trunk: 12, primary: 10, secondary: 8, tertiary: 6, unclassified: 4, residential: 4, living_street: 3, service: 2.5, track: 2, pedestrian: 2, footway: 1, path: 1, steps: 1 };
+const DV_SMALL = /^(service|track|pedestrian|footway|path|steps|living_street|residential|unclassified)$/;
+function dvGeom(l) {
+  const p = { lat: +l.lat, lng: +l.lng }, k = Math.cos(p.lat * Math.PI / 180) * 111320, q = 110540;
+  const xy = (lat, lng) => [(lng - p.lng) * k, (lat - p.lat) * q];
+  const so = (l.soPts || []).length >= 3;
+  const shape = so ? l.soPts.map(([x, y]) => { const w = fromVN2000(+x, +y); return xy(w.lat, w.lng); }) : [[0, 0]];
+  return { xy, shape, so };
+}
+function dvPtSeg(P, A, B) { const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2)) : 0; return Math.hypot(A[0] + t * dx - P[0], A[1] + t * dy - P[1]); }
+function dvCross(a, b, c, d) { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; }
+function dvInside(P, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > P[1]) !== (yj > P[1]) && P[0] < (xj - xi) * (P[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
+/* Khoảng cách (m) từ tim đường (đường gấp khúc) tới thửa (đa giác) hoặc ghim (1 điểm). */
+function dvDist(line, shape) {
+  if (shape.length === 1) { let d = Infinity; for (let i = 1; i < line.length; i++) d = Math.min(d, dvPtSeg(shape[0], line[i - 1], line[i])); return d; }
+  if (line.some(P => dvInside(P, shape))) return 0;
+  let d = Infinity;
+  for (let i = 1; i < line.length; i++) for (let j = 0; j < shape.length; j++) {
+    const A = line[i - 1], B = line[i], C = shape[j], D = shape[(j + 1) % shape.length];
+    if (dvCross(A, B, C, D)) return 0;
+    d = Math.min(d, dvPtSeg(C, A, B), dvPtSeg(D, A, B), dvPtSeg(A, C, D), dvPtSeg(B, C, D));
+  }
+  return d;
+}
+const dvIsHem = (t, name) => /^(hem|kiet|ngo|ngach)\b/.test(norm(name)) || (!name && DV_SMALL.test(t.highway || ""));
+const dvWidth = t => { const w = parseFloat(String(t.width || "").replace(",", ".")); return w > 0 && w < 60 ? w : null; };
+/* Loại hẻm theo độ rộng (m) theo cách app đang chia: ≥ 5 m xe hơi, 3–5 m, dưới 3 m xe máy. */
+const dvAlleyOf = (w, cls) => w != null ? (w >= 5 ? "Hẻm xe hơi" : w >= 3 ? "Hẻm 3–5m" : "Hẻm xe máy") : /^(footway|path|steps)$/.test(cls) ? "Hẻm xe máy" : "";
+function duongVao(elements, l) {
+  if (l.lat == null) return null;
+  const { xy, shape, so } = dvGeom(l), thr = so ? 3 : 12, best = new Map();
+  for (const el of elements) {
+    const t = el.tags || {}; if (!t.highway || !el.geometry || el.geometry.length < 2 || t.highway === "construction" || t.highway === "proposed") continue;
+    const name = t.name || t["name:vi"] || "", hem = dvIsHem(t, name), w = dvWidth(t);
+    const d = dvDist(el.geometry.map(g => xy(g.lat, g.lon)), shape), gap = d - (w != null ? w / 2 : DV_HALF[t.highway] ?? 3);
+    if (!isFinite(d) || d > DV_R) continue;
+    const key = name ? norm(name) : "#" + el.id, old = best.get(key);
+    if (!old || old.gap > gap) best.set(key, { name: name || (hem ? "Hẻm (bản đồ chưa có tên)" : "Đường chưa có tên"), cls: t.highway, hem, w, gap: Math.round(Math.max(0, gap) * 10) / 10, d: Math.round(d) });
+  }
+  const all = [...best.values()].sort((a, b) => a.gap - b.gap), front = all.filter(x => x.gap <= thr);
+  const street = front.find(x => !x.hem), alley = front.find(x => x.hem);
+  const base = { so, list: all.slice(0, 5) };
+  /* Sát cả đường lẫn hẻm: đường phải gần ngang hẻm mới tính mặt tiền (căn góc); hẻm gần hẳn thì là căn đầu hẻm. */
+  if (street && (!alley || street.gap <= alley.gap + (so ? 1 : 2))) return { ...base, kind: "mt", road: street.name, cls: street.cls, w: street.w, alley: "Mặt tiền", goc: alley && alley.name };
+  if (alley) {
+    const out = all.filter(x => !x.hem).sort((a, b) => a.d - b.d)[0];
+    return { ...base, kind: "hem", road: alley.name, cls: alley.cls, w: alley.w, alley: dvAlleyOf(alley.w, alley.cls), ra: out ? { name: out.name, d: out.d } : null, dauHem: !!street };
+  }
+  return { ...base, kind: "none" };
+}
+const DV_HEMS = ["Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"];
+function dvBlock(l, c) {
+  const dv = c && c.dv; if (!dv || !find(L, l.id)) return "";
+  const src = dv.so ? "đo từ cạnh thửa theo toạ độ sổ" : "đo từ ghim (ghim lệch thì kết quả lệch, nên đọc toạ độ sổ)";
+  const cur = l.alley || "Chưa rõ", btn = (val, txt) => `<button class="btn sm ${cur === val ? "" : "ghost"}" data-act="dvSet" data-id="${esc(l.id)}" data-v="${esc(val)}">${cur === val ? "✓ " : ""}${esc(txt || val)}</button>`;
+  let head, body = "", btns = "";
+  if (dv.kind === "mt") {
+    head = `Mặt tiền ${/^(đường|phố|quốc lộ|tỉnh lộ|xa lộ)\b/i.test(dv.road) ? "" : "đường "}${dv.road}`;
+    if (dv.goc) body = `Thửa còn sát ${dv.goc}: có thể là căn góc, anh xem thực tế.`;
+    btns = btn("Mặt tiền");
+  } else if (dv.kind === "hem") {
+    head = dv.road;
+    body = [dv.w != null ? `Bản đồ ghi rộng khoảng ${String(dv.w).replace(".", ",")} m.` : "Bản đồ chưa ghi độ rộng hẻm, anh chọn theo thực tế.", dv.ra ? (dv.dauHem ? `Gần đầu hẻm, sát ${dv.ra.name}.` : `Ra ${dv.ra.name} khoảng ${mS(dv.ra.d)} (đường chim bay).`) : ""].filter(Boolean).join(" ");
+    btns = DV_HEMS.map(h => btn(h, h === dv.alley ? h + " (gợi ý)" : h)).join("");
+  } else {
+    head = "Chưa xác định được";
+    body = "Bản đồ không có đường hay hẻm nào sát thửa. Có thể hẻm nhỏ chưa được vẽ trên bản đồ, anh chọn tay ở mục Sửa.";
+  }
+  return `<div class="ar-g dv"><div class="ar-h">🚪 Đường vào (gợi ý)</div><div class="ar-r"><span><b>${esc(head)}</b></span></div>${body ? `<div class="ar-n">${esc(body)}</div>` : ""}
+${btns ? `<div class="row" style="flex-wrap:wrap;margin-top:6px">${btns}</div>` : ""}<div class="ar-n">Đang lưu: <b>${esc(cur)}</b>. Gợi ý ${esc(src)}, dữ liệu OpenStreetMap. Bấm để chọn, app không tự đổi.</div></div>`;
+}
 async function loadAround(l, force) {
   if (l.lat == null || arBusy.has(l.id) || (!force && arGet(l))) return;
   arBusy.add(l.id); const box = $("#around"); if (box) box.innerHTML = `<p class="note">Đang quét xung quanh căn (đường lớn, trường, bệnh viện, chùa, nghĩa trang…)…</p>`;
@@ -1402,8 +1479,8 @@ async function loadAround(l, force) {
     if (!r.ok) throw new Error("máy chủ bản đồ trả lỗi " + r.status);
     const j = await r.json(), p = { lat: +l.lat, lng: +l.lng }, best = new Map();
     for (const el of j.elements || []) { const x = arClassify(el, p); if (!x || !isFinite(x.d)) continue; x.named = !!((el.tags || {}).name || (el.tags || {})["name:vi"]); const k = x.g + "|" + norm(x.name); if (!best.has(k) || best.get(k).d > x.d) best.set(k, { ...x, d: Math.round(x.d) }); }
-    const items = [...best.values()].sort((a, b) => a.d - b.d);
-    try { localStorage[arKey(l)] = JSON.stringify({ t: Date.now(), items }); } catch (_) {}
+    const items = [...best.values()].sort((a, b) => a.d - b.d), dv = duongVao(j.elements || [], l);
+    try { localStorage[arKey(l)] = JSON.stringify({ t: Date.now(), items, dv }); } catch (_) {}
   } catch (e) { const b2 = $("#around"); if (b2) b2.innerHTML = `<div class="warn">Chưa quét được (${esc(e.message || e)}). Kiểm tra mạng rồi bấm thử lại.</div><button class="btn sm ghost" data-act="arScan" data-id="${esc(l.id)}">Quét lại</button>`; arBusy.delete(l.id); return; }
   arBusy.delete(l.id);
   const b3 = $("#around"); if (b3 && sheet && sheet.id === l.id) b3.outerHTML = aroundBlock(l);
@@ -1414,6 +1491,7 @@ function aroundBlock(l) {
   if (l.lat == null) return `<div id="around"><h3>Xung quanh căn</h3><div class="warn">Căn này chưa ghim vị trí nên chưa xem được đường lớn, trường, bệnh viện, chùa, nghĩa trang xung quanh. Bấm <b>Sửa</b> → <b>Ghim trên bản đồ</b> (hoặc chụp ảnh sổ có bảng toạ độ) rồi lưu.</div></div>`;
   const c = arGet(l);
   if (!c) { setTimeout(() => loadAround(l), 50); return `<div id="around"><h3>Xung quanh căn</h3><p class="note">Đang quét…</p></div>`; }
+  if (!("dv" in c) && find(L, l.id)) setTimeout(() => loadAround(l, true), 50); /* bản quét cũ chưa có gợi ý đường vào */
   const key = x => norm(String(x.name).replace(/^(đường|phố)\s+/i, "").replace(/\s*\(.*\)$/, ""));
   const by = g => { const seen = new Set(); return c.items.filter(x => x.g === g && !seen.has(key(x)) && seen.add(key(x))); };
   const lbl = x => `${x.kind && x.named && !norm(x.name).includes(norm(x.kind)) ? `<span class="ar-k">${esc(x.kind)}</span> ` : ""}${esc(x.name)}`;
@@ -1423,7 +1501,7 @@ function aroundBlock(l) {
     return `<div class="ar-g ${g === "luuy" ? "warn2" : ""}"><div class="ar-h">${ic} ${t}</div>${xs.map(x => `<div class="ar-r"><span>${lbl(x)}</span><b class="${g === "luuy" ? (x.d < 200 ? "near-bad" : "") : x.d < 300 ? "near-good" : ""}">${mS(x.d)}</b></div>`).join("")}${all.length > n ? `<div class="ar-n">và ${all.length - n} nơi khác</div>` : ""}</div>`;
   }).join("");
   const main = c.items.filter(x => x.g === "duong" && /^(motorway|trunk|primary|secondary)$/.test(x.cls || ""))[0];
-  return `<div id="around"><h3>Xung quanh căn</h3>${main ? `<div class="ar-top"><span>Ra trục đường chính<br><b>${esc(main.name)}</b></span><b class="ar-big">${main.d < 30 ? "Mặt đường" : mS(main.d)}</b></div>` : ""}${rows}
+  return `<div id="around"><h3>Xung quanh căn</h3>${dvBlock(l, c)}${main ?`<div class="ar-top"><span>Ra trục đường chính<br><b>${esc(main.name)}</b></span><b class="ar-big">${main.d < 30 ? "Mặt đường" : mS(main.d)}</b></div>` : ""}${rows}
 <div class="row"><button class="btn sm ghost" data-act="arAmen" data-id="${esc(l.id)}">Đưa vào ô Tiện ích</button><button class="btn sm ghost" data-act="arScan" data-id="${esc(l.id)}">Quét lại</button></div>
 <p class="note">Khoảng cách đường chim bay từ ghim. Dữ liệu OpenStreetMap (cộng đồng đóng góp) nên có thể thiếu, nhất là mộ lẻ trong khu dân cư, miếu nhỏ: khi khảo sát anh nhìn thêm thực tế. Quét ngày ${esc(fmtD(new Date(c.t).toISOString().slice(0, 10)))}.</p></div>`;
 }
@@ -1633,6 +1711,7 @@ document.addEventListener("click", async e => {
       await importJson(new File([t], "dan.json", { type: "application/json" })); break;
     }
     case "arScan": { const l = find(L, id); if (l) loadAround(l, true); break; }
+    case "dvSet": { const l = find(L, id); if (!l || !ALLEYS.includes(v)) break; if (l.alley !== v) { patch("listings", l, { alley: v }); toast("Đã lưu đường vào: " + v); } renderSheet(); drawMarkers(); break; }
     case "arAmen": { const l = find(L, id), t = l && arLine(l); if (!t) { toast("Chưa có tiện ích nào để thêm"); break; } patch("listings", l, { amen: [l.amen, "Gần " + t].filter(Boolean).join("; ").slice(0, 400) }); toast("Đã thêm vào ô Tiện ích"); renderSheet(); break; }
     case "quickQH": QT = { id: "_quick" }; openSheet({ kind: "QH", id: "_quick" }); break;
     case "quickGps": locate((pos, acc) => { QT = { ...(QT || { id: "_quick" }), lat: +pos.lat.toFixed(6), lng: +pos.lng.toFixed(6), acc }; delete QT.soPts; if (sheet && sheet.id === "_quick") renderSheet(); }); break;
