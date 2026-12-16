@@ -8,7 +8,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "16/12/2026 h";
+const APP_VER = "16/12/2026 i";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -627,9 +627,9 @@ ${sug.length ? `<h3>Đầu chủ trong kho chưa có trong danh bạ (${sug.leng
 /* ---------- Trang Công cụ ---------- */
 let toolTab = "calc", importMsg = "";
 function viewTools() {
-  const tabs = [["calc", "Tính giá"], ["val", "So sánh giá"], ["fb", "Zalo & Facebook"], ["qh", "Quy hoạch"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
+  const tabs = [["calc", "Tính giá"], ["val", "So sánh giá"], ["fb", "Zalo & Facebook"], ["qh", "Quy hoạch"], ["pl", "Pháp lý"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
   return `<h2>Công cụ</h2><button class="btn" style="width:100%;margin-bottom:10px" data-act="quickQH">🔎 Tra quy hoạch nhanh (đứng tại lô đất / ảnh sổ)</button><div class="seg">${tabs.map(([k, t]) => `<button class="${toolTab === k ? "on" : ""}" data-act="toolTab" data-v="${k}">${t}</button>`).join("")}</div>
-${toolTab === "calc" ? viewCalc() : toolTab === "val" ? viewVal() : toolTab === "fb" ? viewFb() : toolTab === "stat" ? viewStat() : toolTab === "qh" ? viewQHT() : viewData()}`;
+${toolTab === "calc" ? viewCalc() : toolTab === "val" ? viewVal() : toolTab === "fb" ? viewFb() : toolTab === "stat" ? viewStat() : toolTab === "qh" ? viewQHT() : toolTab === "pl" ? viewSoTay() : viewData()}`;
 }
 /* ---------- Tính giá nhà, đất (phương pháp chi phí) ----------
    Giá = giá trị đất + giá trị nhà còn lại (+ thang máy, nội thất).
@@ -1507,7 +1507,76 @@ ${risk.length ? `<div class="pl-risk">${risk.map(([lv, t, todo]) => `<div class=
 <details class="more"><summary>🔍 Kiểm tra sổ thật / giả, đối chiếu số liệu</summary>
 <div class="warn">App không xác định được sổ thật hay giả qua ảnh. Phần dưới giúp anh phát hiện dấu hiệu bất thường; xác nhận chắc chắn phải qua văn phòng đăng ký đất đai hoặc công chứng.</div>
 ${chk.length ? `<h4>Đối chiếu tự động</h4>${chk.map(([lv, t]) => `<div class="pl-r ${lv}">${ic[lv]} ${esc(t)}</div>`).join("")}` : `<p class="note">Chưa đủ số liệu để đối chiếu. Đọc sổ (có bảng toạ độ) và nhập năm cấp, mẫu sổ để app so.</p>`}
-<h4>Tự kiểm tra khi cầm sổ</h4>${SO_TEST.map(([t, d]) => `<div class="log"><b>${esc(t)}</b><div>${esc(d)}</div></div>`).join("")}</details>`;
+<p class="note">Xem thêm các tình huống hay gặp ở <a href="#" data-act="soTay">Công cụ → Pháp lý</a>.</p><h4>Tự kiểm tra khi cầm sổ</h4>${SO_TEST.map(([t, d]) => `<div class="log"><b>${esc(t)}</b><div>${esc(d)}</div></div>`).join("")}</details>`;
+}
+/* ---------- Sổ tay pháp lý môi giới: tình huống hay gặp khi bán đất nền, nhà phố (Q9 cũ) ----------
+   Mỗi mục: [tình huống, dấu hiệu nhận biết, cách xử lý]. Nội dung kinh nghiệm chung, không thay tư vấn của công chứng / luật sư;
+   quy định thay đổi theo thời gian (Luật Đất đai 2024 và văn bản hướng dẫn), con số cụ thể phải kiểm tra lại khi làm hồ sơ. */
+const SOTAY = [
+  ["📕 Sổ và giấy tờ", [
+    ["Sổ chung nhiều người đứng tên", "Trang 1 có 2 tên trở lên, hoặc ghi “sử dụng chung”.", "Bán cả thửa: đủ chữ ký tất cả. Bán một phần: phải tách thửa trước. Hỏi rõ ai đồng ý, ai không."],
+    ["Mua bằng vi bằng / giấy tay", "Chủ chỉ có vi bằng thừa phát lại hoặc giấy viết tay, sổ là sổ tổng của người khác.", "Vi bằng không thay hợp đồng công chứng, không sang tên được. Rủi ro một nền bán nhiều người, xây không phép. Chỉ giới thiệu khi khách hiểu rủi ro, giá thấp hẳn."],
+    ["Sổ cấp cho hộ gia đình", "Ghi “Hộ ông/bà …”, thường cấp trước 2024.", "Các thành viên có chung quyền lúc cấp sổ phải ký hoặc có văn bản đồng ý. Hỏi sổ hộ khẩu / danh sách thành viên thời điểm cấp."],
+    ["Sổ chưa cập nhật biến động", "Đã mua bán, tách, xây nhà… nhưng trang 3, 4 trống.", "Người trên sổ mới là chủ hợp pháp. Yêu cầu cập nhật / đăng ký biến động trước khi công chứng."],
+    ["Sổ ghi nợ tiền sử dụng đất", "Trang 3, 4 có dòng “ghi nợ tiền sử dụng đất”.", "Phải nộp đủ trước khi chuyển nhượng. Hỏi số tiền, ai chịu, đưa vào giá."],
+    ["Sổ đang thế chấp / cầm cố", "Trang biến động ghi thế chấp tại ngân hàng; hoặc chủ “đưa photo, sổ gốc gửi người khác”.", "Ngân hàng: cọc → tất toán → xoá thế chấp → công chứng. Cầm cố cho cá nhân (cầm sổ vay nóng) rất rủi ro: chủ nợ có thể tranh chấp, cẩn thận."],
+    ["Chủ chỉ đưa bản photo", "Hẹn mãi không cho xem sổ gốc.", "Không nhận cọc lớn khi chưa thấy sổ gốc. Xin số seri, nhờ công chứng tra ngăn chặn."],
+    ["Mất sổ / sổ hư, rách", "Chủ nói đang xin cấp lại.", "Chờ cấp lại xong mới giao dịch; giao dịch trong lúc này dễ bị lừa."],
+    ["Sổ giả, sổ bị tẩy xoá", "Phôi mờ, dấu lem, mẫu không đúng năm, sửa số bằng tay, QR không ra trang nhà nước.", "Dùng mục 🔍 Kiểm tra sổ trong căn; xác nhận qua công chứng / văn phòng đăng ký đất đai trước khi chuyển tiền."],
+  ]],
+  ["🌾 Loại đất và quy hoạch", [
+    ["Chỉ một phần là thổ cư", "Mục đích: ODT x m² + CLN/HNK y m².", "Chỉ xây trên phần đất ở. Chuyển mục đích phần còn lại phải phù hợp quy hoạch và nộp tiền sử dụng đất; ước chi phí trước khi báo giá."],
+    ["Toàn bộ đất nông nghiệp", "CLN, HNK, LUK, NTS…; khu ruộng, vườn Long Trường, Phú Hữu, Long Phước.", "Chưa được xây nhà. Giá trị phụ thuộc chuyển được lên đất ở hay không (tra quy hoạch: đất ở mới được chuyển)."],
+    ["Dính lộ giới / mở đường", "GIS có đường quy hoạch cắt qua; nhà hai bên đã lùi.", "Phần vướng lộ giới không xây mới, khi mở đường được bồi thường theo giá nhà nước (thấp hơn thị trường). Báo khách diện tích sử dụng thật."],
+    ["Quy hoạch cây xanh, công trình công cộng, giao thông", "Ô phố CX, XD, GD, YT, TH…", "Thường chỉ sửa chữa, cải tạo; có thể bị thu hồi. Nói rõ, giá phải phản ánh."],
+    ["Dự án treo / khu thu hồi", "Khu có quyết định thu hồi lâu năm chưa làm.", "Hỏi UBND phường; chỉ được sửa chữa nhỏ, khó xin phép xây."],
+    ["Hành lang điện cao thế, sông rạch", "Dây điện trên đầu, sát kênh rạch.", "Bị hạn chế xây (khoảng cách an toàn, hành lang bảo vệ bờ). Kiểm tra trên GIS và thực địa."],
+  ]],
+  ["📐 Hiện trạng so với sổ", [
+    ["Diện tích thực tế khác sổ", "Đo thực tế dư hoặc thiếu; tin rao ghi lớn hơn sổ.", "Giá tính theo sổ. Phần dư chưa công nhận thì chưa phải của khách. Đo đạc lại nếu lệch nhiều."],
+    ["Lấn chiếm / tranh chấp ranh", "Tường rào lệch, hàng xóm khiếu nại, ranh trên sổ khác thực tế.", "Hỏi hàng xóm, tổ trưởng; đối chiếu toạ độ góc. Chưa rõ thì không cọc."],
+    ["Không có lối đi / hẻm tự mở", "Đất trong hẻm chung của nhiều nhà, lối đi trên đất người khác.", "Kiểm tra lối đi có trên sổ hay là đường công cộng. Lối đi nhờ: rủi ro bị rào lại."],
+    ["Nhà xây không phép, sai phép", "Không có giấy phép, xây quá tầng, lấn lộ giới.", "Có thể bị xử phạt, khó hoàn công, ngân hàng chỉ định giá đất."],
+    ["Nhà chưa hoàn công", "Sổ chỉ có đất, chưa ghi nhà.", "Vay khó, định giá thấp. Thoả thuận ai làm hoàn công, chi phí."],
+    ["Nhà xây trên đất nông nghiệp", "Có nhà nhưng sổ ghi CLN/HNK.", "Vi phạm, có thể bị buộc tháo dỡ hoặc phạt; không hoàn công được. Giá chỉ tính như đất nông nghiệp."],
+  ]],
+  ["👥 Người bán", [
+    ["Tài sản chung vợ chồng", "Mua trong thời kỳ hôn nhân, hoặc sổ đứng tên cả hai.", "Cả hai cùng ký. Đứng tên một người vẫn có thể là tài sản chung: công chứng yêu cầu chứng minh tình trạng hôn nhân."],
+    ["Đã ly hôn / đang ly hôn", "Chủ nói “nhà của tôi, vợ/chồng cũ không liên quan”.", "Cần bản án / quyết định ly hôn có phần chia tài sản hoặc thoả thuận. Đang ly hôn: dễ bị ngăn chặn."],
+    ["Chủ đã mất, con cháu bán", "Người đứng tên đã mất.", "Phải khai nhận / thoả thuận phân chia di sản, đủ người thừa kế ký, cập nhật sổ rồi mới bán."],
+    ["Bán qua uỷ quyền", "Người bán cầm hợp đồng uỷ quyền.", "Xem phạm vi (bán, nhận tiền), thời hạn; uỷ quyền chấm dứt khi người uỷ quyền mất. Gọi xác nhận với chủ sổ; tiền chuyển vào tài khoản chủ sổ."],
+    ["Chủ ở nước ngoài / ở xa", "Không về ký được.", "Uỷ quyền tại cơ quan đại diện Việt Nam ở nước ngoài hoặc công chứng, hợp pháp hoá đúng thủ tục."],
+    ["Chủ đang nợ, bị kê biên, thi hành án", "Nhiều người đến đòi nợ, có thông báo của toà, thi hành án.", "Tra cứu ngăn chặn trước khi cọc; tài sản bị kê biên không công chứng được."],
+    ["Môi giới “chặn đầu” giả làm chủ", "Người dẫn xem không phải chủ, ép cọc nhanh.", "Gặp trực tiếp chủ trên sổ, đối chiếu căn cước với sổ. Ký cọc với chủ sổ."],
+  ]],
+  ["🤝 Đặt cọc và thanh toán", [
+    ["Cọc giấy tay sơ sài", "Không ghi rõ giá, hạn công chứng, phạt cọc.", "Hợp đồng cọc ghi: giá, tiến độ thanh toán, hạn công chứng, ai chịu thuế phí, tình trạng giao nhà, phạt cọc, xử lý khi bị ngăn chặn / không giải chấp được. Nên công chứng hợp đồng cọc nếu số tiền lớn."],
+    ["Một nhà bán cho nhiều người", "Chủ nhận cọc nhiều khách.", "Tra ngăn chặn; cọc với chủ sổ; nên giữ sổ gốc hoặc công chứng hợp đồng cọc."],
+    ["Ghi giá thấp trên hợp đồng để giảm thuế", "Chủ / khách đề nghị ghi giá thấp hơn thực tế.", "Rủi ro bị truy thu, phạt; khi tranh chấp chỉ đòi được theo giá ghi trên hợp đồng. Khuyên ghi đúng giá."],
+    ["Thanh toán tiền mặt, qua người trung gian", "Chủ yêu cầu đưa tiền cho người nhà / môi giới.", "Chuyển khoản vào tài khoản chủ sổ, ghi nội dung rõ. Khoản lớn: dùng tài khoản phong toả / ngân hàng giữ hộ."],
+    ["Nhà đang cho thuê", "Có người thuê, hợp đồng còn hạn.", "Thoả thuận bàn giao: thanh lý hay chuyển hợp đồng thuê cho người mua, ai giữ tiền cọc của người thuê."],
+    ["Phí môi giới bị chối", "Khách / chủ tự giao dịch sau khi anh dẫn xem.", "Ký thoả thuận phí môi giới (hoặc ghi trong phiếu xem nhà) trước khi dẫn đi; lưu tin nhắn, lịch xem."],
+  ]],
+  ["💰 Thuế, phí, vay", [
+    ["Thuế thu nhập cá nhân, lệ phí trước bạ", "Khách hỏi ai chịu, bao nhiêu.", "Thông lệ: bán chịu thuế TNCN, mua chịu lệ phí trước bạ; tỷ lệ tính theo quy định hiện hành (luật có thể thay đổi), kiểm tra lại với công chứng. Ghi rõ trong hợp đồng cọc."],
+    ["Phí công chứng, đo vẽ, thẩm định", "Phát sinh khi làm hồ sơ.", "Báo trước cho khách; thường bên mua chịu, trừ khi thoả thuận khác."],
+    ["Khách vay ngân hàng", "Khách cần vay 50–70%.", "Cho ngân hàng định giá sớm (định giá thường thấp hơn giá mua). Nhà chưa hoàn công, đất nông nghiệp, vi bằng: vay khó hoặc không vay được. Thoả thuận tiến độ giải ngân trong hợp đồng cọc."],
+  ]],
+  ["✂️ Tách thửa, hợp thửa, chia lô", [
+    ["Mua lô lớn để chia nhỏ", "Khách đầu tư muốn tách nhiều nền.", "Tách phải đủ diện tích, bề rộng tối thiểu theo quy định TP.HCM hiện hành, phù hợp quy hoạch, có lối đi; chia nhiều lô có thể phải làm hạ tầng như dự án. Kiểm tra trước khi tư vấn."],
+    ["Đất phân lô tự phát", "Khu mới chia nền, đường đất, chưa có sổ riêng từng nền.", "Rủi ro không ra sổ, bị xử phạt, không xin phép xây được. Hỏi kỹ từng nền đã có sổ riêng chưa."],
+    ["Hợp thửa để xây lớn", "Mua 2 lô liền kề.", "Hợp thửa được khi cùng mục đích sử dụng, liền kề; làm thủ tục trước khi xin phép xây."],
+  ]],
+];
+const SOTAY_CHECK = ["Xem sổ gốc, chụp đủ các trang (cả trang biến động)", "Đối chiếu căn cước người bán với tên trên sổ", "Kiểm tra tình trạng hôn nhân / người cùng đứng tên / thừa kế", "Tra quy hoạch trên GIS theo tờ thửa hoặc toạ độ sổ", "Đo thực tế, đối chiếu ranh, diện tích, lối đi", "Hỏi thế chấp, nợ tiền sử dụng đất", "Nhờ công chứng tra cứu ngăn chặn", "Thống nhất ai chịu thuế phí, hạn công chứng, phạt cọc", "Tiền cọc chuyển khoản vào tài khoản chủ sổ", "Ký thoả thuận phí môi giới"];
+let stQ = "";
+function viewSoTay() {
+  const q = norm(stQ.trim());
+  const secs = SOTAY.map(([h, items]) => [h, items.filter(it => !q || norm(it.join(" ")).includes(q))]).filter(([, it]) => it.length);
+  return `<p class="note">Các tình huống pháp lý hay gặp khi bán đất nền, nhà phố khu Q9 cũ, kèm dấu hiệu và cách xử lý. Kinh nghiệm chung, không thay tư vấn của công chứng, luật sư. Quy định thay đổi theo thời gian: con số cụ thể (thuế, diện tích tách thửa…) kiểm tra lại khi làm hồ sơ.</p>
+<input data-st="q" value="${esc(stQ)}" placeholder="Tìm: thế chấp, vi bằng, thừa kế, lộ giới…" style="margin:6px 0">
+<details class="more" ${q ? "" : "open"}><summary>✅ Kiểm tra trước khi cho khách đặt cọc (${SOTAY_CHECK.length} việc)</summary><ol class="note" style="padding-left:20px">${SOTAY_CHECK.map(x => `<li>${esc(x)}</li>`).join("")}</ol></details>
+<div id="stOut">${secs.map(([h, it]) => `<h3>${esc(h)}</h3>${it.map(([t, d, x]) => `<details class="more"><summary>${esc(t)}</summary><div class="note"><b>Dấu hiệu:</b> ${esc(d)}</div><div style="margin-top:4px"><b>Xử lý:</b> ${esc(x)}</div></details>`).join("")}`).join("") || `<p class="note">Không thấy mục nào.</p>`}</div>`;
 }
 function qaBlock(l) {
   const Q = qaList(l);
@@ -1933,6 +2002,7 @@ document.addEventListener("click", async e => {
     case "pasteClip": try { const v = await navigator.clipboard.readText(); if (v) openParsed(v); else toast("Bộ nhớ đang trống"); } catch (_) { toast("Máy không cho đọc bộ nhớ, anh bấm giữ vào ô rồi Dán"); } break;
     case "newC": draft = blankC("Khách hàng"); openSheet({ kind: "editC" }); break;
     case "newP": draft = blankC("Đầu chủ"); openSheet({ kind: "editC" }); break;
+    case "soTay": e.preventDefault(); closeSheet(); toolTab = "pl"; go("tools"); break;
     case "editPL": e.preventDefault(); openSecs.add("pl"); { const o = find(L, sheet.id); if (!o) break; draft = { ...blankL(), ...structuredClone(o) }; sheet = { kind: "editL", id: o.id }; renderSheet(); setTimeout(() => { const x = document.querySelector('[data-sec="pl"]'); if (x) x.scrollIntoView({ block: "start" }); }, 50); } break;
     case "editL": { const o = find(L, sheet.id); draft = { ...blankL(), ...structuredClone(o) }; sheet = { kind: "editL", id: o.id }; renderSheet(); break; }
     case "editS": { const o = find(S, sheet.id); draft = { ...blankS(), ...structuredClone(o) }; sheet = { kind: "editS", id: o.id }; renderSheet(); break; }
@@ -1972,6 +2042,7 @@ document.addEventListener("input", e => {
   if (t.dataset.fw && draft) { const s = new Set(draft.needWards || []); t.checked ? s.add(t.dataset.fw) : s.delete(t.dataset.fw); draft.needWards = [...s]; return; }
   if (t.dataset.act === "pasteLoc" && draft) { const p = parseLoc(t.value); const m = $("#locMsg"); if (p) { draft.lat = p.lat; draft.lng = p.lng; draft.approx = false; m.textContent = `Đã ghim: ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`; } else if (t.value) m.textContent = "Chưa đọc được tọa độ. Dán dạng 10.8123, 106.7712."; return; }
   if (t.dataset.filter) { const k = t.dataset.filter, pos = t.selectionStart; if (k === "text") F.text = t.value; else if (k === "sort") F.sort = t.value; else if (k === "ctext") CF.text = t.value; else if (k === "ptext") PF.text = t.value; renderView(); const n = document.querySelector(`[data-filter="${k}"]`); if (n && n.tagName === "INPUT") { n.focus(); n.setSelectionRange(pos, pos); } return; }
+  if (t.dataset.st) { stQ = t.value; const o = $("#stOut"); if (o) { const tmp = document.createElement("div"); tmp.innerHTML = viewSoTay(); o.innerHTML = tmp.querySelector("#stOut").innerHTML; } return; }
   if (t.dataset.qht) { QHT[t.dataset.qht] = t.type === "checkbox" ? t.checked : t.value; const o = $("#qhtOut"); if (o) o.innerHTML = qhtOut(); return; }
   if (t.dataset.calc) { const k = t.dataset.calc; calc[k] = t.type === "checkbox" ? t.checked : t.value; if (k === "ket") { calc.dgXD = String(KETCAU.find(x => x[0] === t.value)[1]); } if (k !== "dt" || true) { const pos = t.selectionStart; renderView(); const n2 = document.querySelector(`[data-calc="${k}"]`); if (n2 && n2.tagName === "INPUT" && n2.type !== "checkbox") { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (_) {} } } return; }
   if (t.dataset.val) { val[t.dataset.val] = t.value; const k = t.dataset.val, pos = t.selectionStart; renderView(); const n = document.querySelector(`[data-val="${k}"]`); if (n) { n.focus(); if (n.tagName === "INPUT") n.setSelectionRange(pos, pos); } return; }
