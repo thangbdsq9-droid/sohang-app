@@ -8,7 +8,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "16/12/2026";
+const APP_VER = "16/12/2026 b";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -750,6 +750,9 @@ function viewData() {
 <input type="file" id="importFile" accept=".json,application/json">
 <details class="paste"><summary>Hoặc dán danh sách tin (chữ bắt đầu bằng { … ) từ Claude trên máy tính</summary><textarea id="importText" placeholder='{"listings":[ … ]}'></textarea><div class="row"><button class="btn sm" data-act="importPaste">Nhập danh sách</button><button class="btn sm ghost" data-act="importClip">Dán từ bộ nhớ rồi nhập</button></div></details>
 <div class="note" id="importMsg">${esc(importMsg)}</div>
+<h3>Tra quy hoạch hàng loạt (qua máy tính)</h3><p class="note">App chỉ lấy <b>${gisList().length} căn có vị trí chuẩn</b> (đã khảo sát, ghim lại, hoặc có toạ độ sổ). Ghim theo tin rao lệch 50–300 m sẽ tra nhầm thửa bên cạnh nên không đưa vào.</p>
+<ol class="note" style="padding-left:18px;margin:4px 0"><li>Bấm <b>Xuất danh sách căn cần tra GIS</b> → lưu file, gửi sang máy tính (Zalo My Documents).</li><li>Bấm <b>Chép lệnh cho Claude máy tính</b> → mở phiên Claude <b>Local</b> trên máy tính, dán lệnh, kèm file.</li><li>Claude máy tính tra xong cho file <b>ket-qua-gis.json</b> → gửi về điện thoại → nhập ở ô “Nhập dữ liệu” phía trên.</li></ol>
+<div class="row"><button class="btn ghost" data-act="gisExport">Xuất danh sách căn cần tra GIS</button><button class="btn ghost" data-act="gisPrompt">Chép lệnh cho Claude máy tính</button></div>
 <h3>Xuất dữ liệu</h3><div class="row"><button class="btn ghost" data-act="exportCsv">Xuất Excel (CSV)</button><button class="btn ghost" data-act="exportKml">Xuất Google My Maps (KML)</button><button class="btn ghost" data-act="exportJson">Sao lưu (JSON)</button></div>
 <h3>Cập nhật app</h3><p class="note">Bản đang dùng: <b>${APP_VER}</b>. Bấm nút dưới để tải bản mới nhất (dữ liệu giữ nguyên).</p><button class="btn ghost" data-act="appReload">Cập nhật app ngay</button>
 <h3>Tài khoản</h3><p class="note">${esc(user && user.email)}${store.kind === "local" ? " · chưa đồng bộ, chỉ lưu trên máy này" : " · dữ liệu đồng bộ trên mọi máy anh đăng nhập"}</p>
@@ -1223,6 +1226,41 @@ async function gisExcel(l) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   toast("Đã tải file " + name + ". Sang trang GIS bấm “Tải tệp tin toạ độ lên từ máy” → chọn file này.", 6000);
 }
+/* ---------- Tra GIS hàng loạt qua máy tính anh ----------
+   Chỉ xuất căn có vị trí chuẩn; không xuất SĐT, tên chủ. Kết quả nhập lại: {"kind":"gis-ketqua","items":[…]} */
+const gisList = () => L.filter(l => l.status !== "Ngưng" && l.lat != null && ((l.soPts || []).length >= 3 || l.surveyDate || (!l.approx && l.src === "Khảo sát")));
+async function saveFile(blob, name, hint) {
+  const f = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); toast(hint, 6000); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast("Đã tải file " + name + ". " + hint, 6000);
+}
+function gisExportData() {
+  return { kind: "gis-tra", ngay: today(), items: gisList().map(l => { const c = toVN2000(+l.lat, +l.lng); return { id: l.id, diaChi: l.addr || "", phuong: l.ward || "", lat: +l.lat, lng: +l.lng, X: +c.x.toFixed(2), Y: +c.y.toFixed(2), soTo: l.soTo || "", soThua: l.soThua || "", dienTich: num(l.dtSo) || num(l.area) || null, soPts: (l.soPts || []).length >= 3 ? l.soPts : undefined }; }) };
+}
+const GIS_PROMPT = `Anh gửi file can-tra-gis.json (danh sách căn nhà đất cần tra quy hoạch, khu Q9 cũ TP Thủ Đức). Em tra giúp anh trên cổng GIS Sở Quy hoạch – Kiến trúc TP.HCM (https://gisxaydung.tphcm.gov.vn/tracuuttqh), từng căn một:
+1. Tìm thửa đất: theo toạ độ lat/lng (WGS84). Nếu căn có soPts (toạ độ góc thửa VN-2000, [X, Y]) thì ưu tiên dùng soPts. Có tờ/thửa thì đối chiếu cho đúng thửa.
+   Trang GIS dùng các địa chỉ công khai: GET https://api-gisxaydung.tphcm.gov.vn/rest/thua-dat/query (tham số ArcGIS: geometry điểm {x: lng, y: lat, spatialReference {wkid 4326}}, geometryType esriGeometryPoint, spatialRel esriSpatialRelIntersects, outFields *, returnGeometry false, f json) → lấy OBJECTID, SoTo, SoThua; rồi POST https://api-gisxaydung.tphcm.gov.vn/thong-tin-quy-hoach/dnm với {"objectId": OBJECTID} (hoặc {"paths": [[Y, X], …]} theo soPts). Nếu gọi trực tiếp không được thì tra bằng trình duyệt trên trang GIS như người dùng bình thường.
+2. Không vượt qua bất kỳ cơ chế chặn nào của trang (không giả header, không đổi IP). Bị chặn thì dừng và báo anh.
+3. Tra chậm, mỗi căn cách nhau vài giây.
+4. Chỉ ghi đúng số liệu GIS trả về, không đoán. Thửa không khớp hoặc không có dữ liệu thì ghi vào ghiChu.
+Xuất file ket-qua-gis.json đúng dạng:
+{"kind":"gis-ketqua","items":[{"id":"(giữ nguyên id trong file)","soTo":"","soThua":"","kyHieuLoDat":"(ký hiệu ô phố, VD 8.1.OH.5)","chucNang":"(mục đích sử dụng đất)","mdGIS":"(mật độ %)","tangGIS":"(tầng cao tối đa)","hsdGIS":"(hệ số SDĐ)","loGioi":"(lộ giới m, nếu có)","doAn":"(tên đồ án)","ghiChu":""}]}`;
+function gisApply(j) {
+  let n = 0, miss = 0; const now = today();
+  for (const r of j.items || []) {
+    const l = find(L, r.id); if (!l) { miss++; continue; }
+    const p = {}, v = k => r[k] != null && String(r[k]).trim() !== "" ? String(r[k]).trim() : "";
+    const nb = k => { const x = v(k).replace(",", ".").match(/\d+(?:\.\d+)?/); return x ? x[0] : ""; };
+    if (v("soTo") && !l.soTo) p.soTo = v("soTo"); if (v("soThua") && !l.soThua) p.soThua = v("soThua");
+    const op = opKey(v("oPho") || v("kyHieuLoDat")); if (op) p.oPho = op;
+    for (const k of ["mdGIS", "tangGIS", "hsdGIS", "loGioi", "chieuCao"]) if (nb(k)) p[k] = nb(k);
+    if (v("chucNang")) { const g = parseGIS("Chức năng: " + v("chucNang")); if (g.chucNang) p.chucNang = g.chucNang; }
+    const sum = [v("chucNang"), v("kyHieuLoDat") && "ô " + v("kyHieuLoDat"), v("doAn"), v("ghiChu")].filter(Boolean).join("; ");
+    if (sum) p.quyHoach = ("GIS " + now + ": " + sum).slice(0, 300);
+    if (Object.keys(p).length) { p.gisDate = now; patch("listings", l, p); n++; }
+  }
+  return `Đã cập nhật quy hoạch cho ${n} căn.` + (miss ? ` ${miss} căn không còn trong app.` : "") + " Mở từng căn → “Xây được gì” để xem số tầng, tổng sàn.";
+}
 async function gisAuto(l) {
   const msg = $("#gisMsg"), say = t => { if (msg) msg.textContent = t; };
   let oid = null, parcel = null, info = null;
@@ -1578,6 +1616,8 @@ document.addEventListener("click", async e => {
       break;
     }
     case "delVid": { const l = find(L, sheet.id), i = +a.dataset.i, v = l && (l.videos || [])[i]; if (!v || !confirm("Xoá video này khỏi căn?")) break; patch("listings", l, { videos: l.videos.filter((_, j) => j !== i) }); store.delPhoto(v.path); delete vidFiles[v.path]; renderSheet(); toast("Đã xoá video"); break; }
+    case "gisExport": { const d = gisExportData(); if (!d.items.length) { toast("Chưa có căn nào có vị trí chuẩn. Khảo sát, ghim lại hoặc đọc toạ độ sổ trước.", 5000); break; } await saveFile(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }), "can-tra-gis.json", `${d.items.length} căn. Gửi file này sang máy tính (Zalo My Documents).`); break; }
+    case "gisPrompt": try { await navigator.clipboard.writeText(GIS_PROMPT); toast("Đã chép lệnh. Dán vào Claude trên máy tính, kèm file can-tra-gis.json", 5000); } catch (_) { toast("Không chép được"); } break;
     case "importPaste": case "importClip": {
       let t = act === "importClip" ? await navigator.clipboard.readText().catch(() => "") : ($("#importText") || {}).value || "";
       t = String(t).replace(/^[\s\S]*?(?=[{[])/, "").replace(/```\s*$/, "").trim();
@@ -1735,6 +1775,7 @@ async function importJson(file) {
         if (colName === "listings" && d.link && links.has(d.link)) { skip++; continue; }
         if (colName === "listings" && !d.updated) { Object.assign(d, { ...blankL(), alley: "Chưa rõ", legal: "Khác", ownerType: "Chưa rõ", src: "Khác", ...d }); if (typeof d.ask === "string") d.ask = d.ask.replace(",", "."); if (d.link) links.add(d.link); }
         delete d.photosFix; if (d.photos) d.photos = (await Promise.all(d.photos.map(fix))).filter(p => p.url || p.path); store.save(colName, id || null, d, onErr); n++; } };
+    if (j && j.kind === "gis-ketqua") { importMsg = gisApply(j); m.textContent = importMsg; return; }
     if (j.me && typeof j.me === "object") { try { localStorage.sohang_me = JSON.stringify({ ...me(), ...j.me }); } catch (_) {} }
     if (Array.isArray(j)) await put("listings", j); else { await put("listings", j.listings); await put("spots", j.spots); await put("contacts", j.contacts); }
     importMsg = `Đã nhập ${n} mục mới.` + (fixed ? ` Đã cập nhật ảnh cho ${fixed} căn.` : "") + (skip ? ` Bỏ qua ${skip} mục đã có trong app (giữ nguyên đánh giá, ảnh, nhật ký của anh).` : ""); m.textContent = importMsg;
