@@ -82,3 +82,4 @@ Lần đầu mở app, anh đăng nhập bằng Gmail. Sau đó vào **Công c�
 | Căn tương tự | Trong một căn → mục **🔁 Căn tương tự**: cùng loại, giá ±30%, diện tích gần bằng, gần nhau. Bấm gửi khách căn này + 4 căn tương tự. |
 | Nút ĐTK | Bản đồ, cột nút bên phải: **ĐTK** mở Đại Thế Kỷ trong Safari. |
 | Tự nhập chỉ tiêu xây dựng | Trong căn → **Xây được gì** → **✏️ Anh tự nhập / sửa chỉ tiêu**: lộ giới, mật độ, hệ số, tầng cao, chiều cao tối đa, lùi trước/sau, DT xây dựng, số tầng, tổng DT sàn. Gõ xong là lưu và tính lại. Kho hàng → Lọc thêm → **Xây được ≥ N tầng / sàn ≥ M m²**. |
+| Chỉ tiêu QH 1/2000 phân khu 5–8 | Trong **✏️ Anh tự nhập** gõ **Ô phố** (ký hiệu xem trên trang GIS, VD `8.1.OH.5`; PK7 ghi `7.1.5-OH` cũng được). App tự lấy tầng cao, chiều cao, hệ số SDĐ của ô đó (2.315 ô, từ Phụ lục 1 QĐ 8252–8255). Hệ số theo lộ giới: ≥ 30 m: 6 · 16–30 m: 5 · 6–16 m: 4 · < 6 m: 3. App lấy hệ số nhỏ nhất → tổng sàn tối đa → số tầng. Số liệu gốc: file `chi-tieu-QH-Q9.md`. |
