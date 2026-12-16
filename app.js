@@ -1,5 +1,5 @@
 import { createStore, IDB_URLS, idbBlob } from "./store.js";
-import { OPHO } from "./qh-opho.js";
+import { OPHO, HH2 } from "./qh-opho.js";
 
 /* ---------- Danh mục ---------- */
 const WARDS = ["Phước Long A", "Phước Long B", "Phước Bình", "Phú Hữu (cũ)", "Long Trường", "Khác"];
@@ -8,7 +8,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "16/12/2026 f";
+const APP_VER = "16/12/2026 g";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -1032,8 +1032,8 @@ function opKey(raw) {
   const s = String(raw || "").toUpperCase().replace(/\s+/g, ".").replace(/\.+/g, ".");
   let m = s.match(/([5-8])\.(\d{1,2})\.([A-Z]{1,3})\.?0*(\d{1,3}[A-Z]?)\b/);
   if (m) return `${m[1]}.${m[2]}.${m[3]}.${m[4]}`;
-  m = s.match(/([5-8])\.(\d{1,2})-([A-Z]{1,3})-0*(\d{1,3}[A-Z]?)\b/);
-  if (m) return `${m[1]}.${m[2]}.${m[3]}.${m[4]}`;
+  m = s.match(/([5-8])(?:\.(\d{1,2}))?-([A-Z]{1,3})-0*(\d{1,3}[A-Z]?)\b/);
+  if (m) return `${m[1]}.${m[2] || 0}.${m[3]}.${m[4]}`;
   m = s.match(/([5-8])\.(\d{1,2})\.0*(\d{1,3}[A-Z]?)-([A-Z]{1,3})\b/);
   return m ? `${m[1]}.${m[2]}.${m[4]}.${m[3]}` : "";
 }
@@ -1047,11 +1047,11 @@ function dvoInfo(d) {
 function opInfo(raw) {
   const k = opKey(raw), v = k && OPHO[k]; if (!v) { const d = dvoKey(raw); return d ? dvoInfo(d) : null; }
   const cn = k.split(".")[2];
-  return { k, tang: v[0], cao: v[1], hs: v[2], tr: v[3], cn, cnTen: CN_OP[cn] || cn, o: /^(OH|OD|OV|HH)$/.test(cn), pk: k[0] };
+  return { k, tang: v[0], cao: v[1], hs: v[2], tr: v[3], dt: v[4], note: v[5] || "", parts: v[6] || [], hh: HH2[k], cn, cnTen: CN_OP[cn] || cn, o: /^(OH|OD|OV|HH)$/.test(cn), pk: k[0] };
 }
 /* ---------- Công cụ → Quy hoạch: tra ô phố, máy tính HSSDĐ (theo QĐQL phân khu 5–8 mục 3.1–3.3) ---------- */
 let QHT = { q: "", cn: "", lg: "", ud: 0, ga: "", hai: false };
-const opCode = k => { const [p, d, cn, n] = k.split("."); return p === "7" ? `${p}.${d}.${n}-${cn}` : p === "5" ? `${p}.${d}.${cn}.${/^\d$/.test(n) ? "0" + n : n}` : `${p}.${d}-${cn}-${n}`; };
+const opCode = k => { const [p, d, cn, n] = k.split("."); if (d === "0") return `${p}-${cn}-${n}`; return p === "7" ? `${p}.${d}.${n}-${cn}` : p === "5" ? `${p}.${d}.${cn}.${/^\d$/.test(n) ? "0" + n : n}` : `${p}.${d}-${cn}-${n}`; };
 function opSearch(q, cn) {
   const raw = String(q || "").trim(); if (!raw) return [];
   const ex = opKey(raw), d = dvoKey(raw), Q = raw.toUpperCase().replace(/\s+/g, "");
@@ -1073,7 +1073,7 @@ function qhtOut() {
   const hits = opSearch(QHT.q, QHT.cn), n = 60;
   const t1 = !QHT.q.trim() ? `<p class="note">Gõ ký hiệu ô (VD 8.6.OH.5, 7.10.11-HH, 5.3.OD.19) hoặc đơn vị ở (VD 8.6, 7.10) để xem cả đơn vị ở.</p>`
     : !hits.length ? `<div class="warn">Không thấy ô “${esc(QHT.q)}” trong bảng phân khu 5–8. PK6, PK8 bản gốc chỉ đánh số thứ tự trong từng chức năng của đơn vị ở, nên ghi dạng 8.11-DV-2 hoặc 8.11.DV.2.</div>`
-    : `<div class="scroll"><table><tr><th>Ô phố</th><th>Chức năng</th><th>Tầng</th><th>Cao (m)</th><th>HSSDĐ</th><th>Nguồn</th></tr>${hits.slice(0, n).map(k => { const v = OPHO[k], cn = k.split(".")[2]; return `<tr><td><b>${esc(opCode(k))}</b></td><td style="white-space:normal">${esc(CN_OP[cn] || cn)}</td><td>${v[0] ?? "—"}</td><td>${v[1] ?? "—"}</td><td>${v[2] != null ? vn(v[2]) : "—"}</td><td>PK${k[0]} tr.${esc(v[3])}</td></tr>`; }).join("")}</table></div><p class="note">${hits.length} ô${hits.length > n ? ` (hiện ${n})` : ""}. PK6, PK8 bản gốc không có mã ô riêng: số cuối là số thứ tự trong bảng của chức năng đó. Ô hỗn hợp (HH) chỉ ghi chỉ tiêu phần nhà ở.</p>`;
+    : `<div class="scroll"><table><tr><th>Ô phố</th><th>Chức năng</th><th>DT (ha)</th><th>Tầng</th><th>Cao (m)</th><th>HSSDĐ</th><th>Nguồn</th></tr>${hits.slice(0, n).map(k => { const v = OPHO[k], cn = k.split(".")[2], h = HH2[k], sub = [v[5], ...(v[6] || []).map(p => `${p[0]}: ${p[1] ?? "—"} tầng, cao ${p[2] ?? "—"} m, HSSDĐ ${p[3] != null ? vn(p[3]) : "—"}${p[4] != null ? `, ${vn(p[4])} ha` : ""}`), h && `Cơ cấu đất (Phụ lục 2, tr.${h[2]}): ${h[1]}`].filter(Boolean); return `<tr><td><b>${esc(opCode(k))}</b></td><td style="white-space:normal">${esc(CN_OP[cn] || cn)}${cn === "HH" ? " (phần nhà ở)" : ""}</td><td>${v[4] != null ? vn(v[4]) : "—"}</td><td>${v[0] ?? "—"}</td><td>${v[1] ?? "—"}</td><td>${v[2] != null ? vn(v[2]) : "—"}</td><td>PK${k[0]} tr.${esc(v[3])}</td></tr>${sub.length ? `<tr><td></td><td colspan="6" class="note" style="white-space:normal">${sub.map(esc).join("<br>")}</td></tr>` : ""}`; }).join("")}</table></div><p class="note">${hits.length} ô${hits.length > n ? ` (hiện ${n})` : ""}. PK6, PK8 bản gốc không có mã ô riêng: số cuối là số thứ tự trong bảng của chức năng đó. Ô hỗn hợp (HH): dòng chính là phần nhà ở, bên dưới là các phần khác và cơ cấu đất theo Phụ lục 2.</p>`;
   const L = num(QHT.lg); let t2 = `<p class="note">Nhập lộ giới để tính.</p>`;
   if (L) {
     const V = hsCoBan(L), ud = +QHT.ud || 0, bonus = Math.min(ud * Math.min(1, 0.25 * V), 2), tod = hsTod(L, QHT.ga === "" ? null : num(QHT.ga));
@@ -1106,6 +1106,8 @@ function buildCalc(l) {
   if (l.oPho && !op0) warn.push(`Không thấy ô phố “${l.oPho}” trong bảng QH 1/2000 phân khu 5–8. Anh ghi dạng 8.1.OH.5 (phân khu.đơn vị ở.chức năng.số ô).`);
   if (op0 && op0.partial) why.push(`GIS chỉ ghi đơn vị ở ${op0.k} (QH phân khu số ${op0.pk}), chưa rõ số ô. Các ô nhà ở trong đơn vị ở này: tầng cao ${op0.tang}, HSSDĐ ${op0.hs} (QĐQL-PK${op0.pk}, Phụ lục 1). App dùng tầng cao, hệ số GIS trả về; muốn chính xác anh xem số ô trên bản đồ GIS rồi gõ đủ, VD ${op0.k}.OH.5.`);
   if (op) why.push(`Ô phố ${op.k} (${op.cnTen}, QH phân khu số ${op.pk}): tầng cao ${op.tang ?? "không khống chế"}${op.cao ? `, cao ${op.cao} m` : ""}${op.hs != null ? `, HSSDĐ ${String(op.hs).replace(".", ",")}` : ""} (QĐQL-PK${op.pk}, Phụ lục 1 tr.${op.tr}).`);
+  if (op && op.hh) why.push(`Ô hỗn hợp ${opCode(op.k)}: cơ cấu đất ${op.hh[1]} (QĐQL-PK${op.pk}, Phụ lục 2 tr.${op.hh[2]}).`);
+  if (op && op.note) why.push(`Ghi chú bản gốc: ${op.note}.`);
   const hMax = num(l.chieuCao) || (op && op.cao) || 0;
   let md = mdMax(S); why.push(`Mật độ tối đa theo diện tích lô ${S} m²: ${md.toFixed(0)}% (QCVN 01:2021, các QĐQL phân khu dẫn chiếu).`);
   if (num(l.mdGIS) && num(l.mdGIS) < md) { md = num(l.mdGIS); why.push(`Quy hoạch khống chế mật độ ${md}%.`); }
