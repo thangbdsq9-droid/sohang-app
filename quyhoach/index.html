@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App quy hoạch Q9</title>
+<meta name="claude:search" content="Công cụ quy hoạch thửa đất cho môi giới nhà đất: nhập hoặc chụp bảng toạ độ VN-2000 trên sổ đỏ, sổ hồng, vẽ hình thửa, tính diện tích và xuất file Excel lng/lat để tải lên trang GIS tra cứu quy hoạch. Tra chỉ tiêu ô phố quy hoạch phân khu 1/2000 (tầng cao, chiều cao, hệ số sử dụng đất, cơ cấu ô hỗn hợp) kèm số trang nguồn. Tính hệ số sử dụng đất theo lộ giới và ưu đãi, diện tích xây dựng, số tầng, tổng sàn. Mở vị trí thửa trên Google Maps, chỉ đường, Street View, xuất ranh thửa cho Google My Maps, hoặc dán vị trí ghim Google Maps để ra toạ độ VN-2000 tra GIS. Giao diện kiểu bản đồ địa chính.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#a8551b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quy hoạch Q9">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#12303c);--ink:light-dark(#13242e,#e6eef0);
+--mut:light-dark(#4d5f68,#9fb3ba);--line:light-dark(#d9d8c6,#24414d);--brown:light-dark(#a8551b,#e0925a);
+--mag:light-dark(#d6127e,#ff5cae);--card:light-dark(#ffffff,#112631);--ok:light-dark(#1f7a3d,#6fd394);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,46px)}h2{font-size:clamp(24px,3.4vw,32px);margin-bottom:6px}h3{font-size:18px}
+p{margin:.3em 0}small,.mut{color:var(--mut)}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+header{background:var(--sea);padding:22px 16px 14px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;padding:8px 14px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.plot{background:var(--sea);border-radius:14px;padding:8px;position:relative}
+#svg{width:100%;height:auto;aspect-ratio:1/1;display:block;max-height:560px;overflow:visible}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input,select,textarea{font:16px Overpass,system-ui,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:130px;font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,nav a:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
+button{font:600 15px Overpass,system-ui,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--brown);border-color:var(--brown);color:#fff}
+button.mag{background:var(--mag);border-color:var(--mag);color:#fff}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:14px 0}
+.big div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.big b{display:block;font-size:clamp(24px,3.6vw,32px);font-weight:800;line-height:1.1}
+.big span{font-size:13px;color:var(--mut)}
+.big .hl{background:var(--brown);border-color:var(--brown);color:#fff}.big .hl span{color:#fde9d9}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.msg{margin-top:10px;font-size:14px;min-height:1.2em}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.bars div{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bars i{display:block;height:14px;border-radius:7px;background:var(--brown)}
+.bars i.lim{background:var(--mag)}
+.list{display:grid;gap:8px}
+.item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.item div{flex:1 1 220px}
+.ck{display:flex;gap:10px;align-items:flex-start;font-weight:400;min-height:32px}
+.ck input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--brown)}
+details summary{cursor:pointer;min-height:32px;padding-top:12px}
+.oc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.oc h3{font-size:20px}.oc h3 small{font-weight:600;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips span{background:var(--sea);border-radius:999px;padding:3px 10px;font-size:14px;font-weight:600}
+.oc .src{font-size:13px;color:var(--mut)}
+.oc .cc{font-size:14px;margin:6px 0;padding:8px 10px;background:var(--bg);border-radius:8px}
+.oc button{min-height:40px;padding:6px 12px;margin-top:6px}
+.link{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.steps{padding-left:0;list-style:none;margin:8px 0}.steps li{margin:8px 0}
+a.btn{display:inline-flex;align-items:center;font:600 15px Overpass,system-ui,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--card);color:var(--ink);text-decoration:none}
+a.btn.pri{background:var(--brown);border-color:var(--brown);color:#fff}
+.ai{display:none}
+.ai.on{display:inline-flex}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:560px;width:calc(100% - 32px)}
+dialog pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:10px;border-radius:8px;max-height:50vh;overflow:auto}
+footer{padding:22px 0 40px;font-size:13px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Quy hoạch thửa đất</h1>
+<p class="mut">Toạ độ sổ đỏ, sổ hồng → hình thửa, diện tích → file Excel cho trang GIS TP.HCM → chỉ tiêu xây dựng.</p>
+<nav><a href="#toado">1. Toạ độ sổ</a><a href="#opho">2. Ô phố QH 1/2000</a><a href="#chitieu">3. Chỉ tiêu thửa đất</a><a href="#hoso">4. Hồ sơ đã lưu</a></nav>
+</div></header>
+
+<main class="wrap">
+<section id="toado">
+<div class="grid">
+<div>
+<div class="plot"><svg id="svg" viewBox="0 0 400 400" role="img" aria-label="Hình thửa đất vẽ theo toạ độ"></svg></div>
+<div class="big">
+<div class="hl"><span>Diện tích theo toạ độ</span><b id="kArea">–</b></div>
+<div><span>So với sổ</span><b id="kDiff">–</b></div>
+<div><span>Chu vi</span><b id="kPer">–</b></div>
+</div>
+<div class="scroll"><table id="tPts"><thead><tr><th>Góc</th><th>X (Bắc)</th><th>Y (Đông)</th><th>Cạnh tới góc sau</th></tr></thead><tbody></tbody></table></div>
+<p class="note" id="wgs"></p>
+</div>
+
+<div class="panel">
+<h2>Toạ độ góc thửa</h2>
+<p class="mut">Dán bảng toạ độ VN-2000 trên sổ, mỗi dòng một góc. App tự nhận X (1.1… / 1.2…) và Y (5… / 6…), chấp nhận dấu cách hay dấu chấm ngăn hàng nghìn.</p>
+<div class="row">
+<div><label for="fTo">Tờ bản đồ</label><input id="fTo" inputmode="numeric"></div>
+<div><label for="fThua">Số thửa</label><input id="fThua" inputmode="numeric"></div>
+</div>
+<label for="fAddr">Địa chỉ / phường cũ trên sổ</label><input id="fAddr" placeholder="VD: Phước Long B, TP Thủ Đức">
+<div class="row">
+<div><label for="fSo">Diện tích trên sổ (m²)</label><input id="fSo" inputmode="decimal"></div>
+<div><label for="fOdt">Trong đó đất ở ODT (m²)</label><input id="fOdt" inputmode="decimal"></div>
+</div>
+<label for="fPts">Bảng toạ độ (STT · X · Y)</label>
+<textarea id="fPts" spellcheck="false"></textarea>
+<small>Số liệu mẫu sẵn trong ô là thửa 4 × 16 m dựng để thử, thay bằng toạ độ sổ của anh.</small>
+<div class="btns">
+<button class="mag ai" id="bReadSo">Đọc ảnh chụp sổ</button>
+<input type="file" id="fileSo" accept="image/*" hidden>
+</div>
+<p class="msg" id="mSo"></p>
+
+<div class="link">
+<h3>Tra quy hoạch trên GIS TP.HCM</h3>
+<p class="note">Trang GIS không nhận toạ độ qua đường link, nên làm 3 bước: lưu file → mở GIS → tải file lên.</p>
+<ol class="steps">
+<li><button class="pri" id="bXlsx">1. Lưu file Excel toạ độ</button> <button id="bCopy">Chép bảng lng | lat</button></li>
+<li><a class="btn pri" id="aGis" href="https://gisxaydung.tphcm.gov.vn/tracuuttqh">2. Mở trang GIS</a></li>
+<li>3. Trên GIS chọn <b>Tra cứu TTQH thửa đất</b> → <b>Toạ độ</b> → “Tải tệp tin toạ độ lên từ máy” → chọn file vừa lưu → bấm <b>Tìm</b>. Chụp màn hình kết quả, đưa vào nút “Đọc ảnh chụp GIS” ở mục 3.</li>
+</ol>
+<p class="note">Cách khác trên GIS: tra theo số tờ, số thửa (chọn TP Thủ Đức và phường cũ như trên sổ) <button id="bCopyTT">Chép tờ / thửa</button>, hoặc gõ tay toạ độ <button id="bCopyXY">Chép toạ độ gõ tay</button></p>
+</div>
+
+<div class="link">
+<h3>Google Maps</h3>
+<p class="note" id="gPin">Nhập toạ độ để xem vị trí.</p>
+<div class="btns">
+<a class="btn" id="aMap" href="#">Ghim vị trí thửa</a>
+<a class="btn" id="aDir" href="#">Chỉ đường tới thửa</a>
+<a class="btn" id="aSv" href="#">Xem Street View</a>
+<button id="bMyMaps">Lưu ranh thửa cho Google My Maps</button>
+</div>
+<details class="note"><summary>Vẽ ranh thửa lên Google Maps</summary>
+<p>Lưu file CSV ranh thửa → mở <a href="https://www.google.com/mymaps">Google My Maps</a> → Tạo bản đồ mới → <b>Nhập</b> → chọn file → cột vị trí chọn <b>WKT</b>. Ranh thửa hiện thành hình đa giác trên nền Google Maps, gửi link cho khách xem được.</p>
+</details>
+<label for="gPos"><b>Chưa có sổ?</b> Dán link Google Maps hoặc toạ độ đã ghim</label>
+<input id="gPos" placeholder="VD 10.81449, 106.77675 hoặc link google.com/maps/…@10.81,106.77…" autocomplete="off">
+<div class="row">
+<div><label for="gHalf">Ô vuông quanh điểm ghim</label><select id="gHalf"><option value="2">4 × 4 m (± 2 m)</option><option value="5">10 × 10 m (± 5 m)</option><option value="10">20 × 20 m (± 10 m)</option></select></div>
+<div><label>&nbsp;</label><button class="pri" id="bFromMap" style="width:100%">Tạo toạ độ VN-2000</button></div>
+</div>
+<p class="msg" id="mMap"></p>
+<p class="note">Trên điện thoại: mở Google Maps, nhấn giữ đúng nóc nhà để thả ghim, chép dãy số toạ độ hiện ở ô tìm kiếm rồi dán vào đây. Link rút gọn (maps.app.goo.gl) phải mở ra trước rồi chép lại link dài hoặc dãy toạ độ. Ghim lệch ra đường thì GIS trả quy hoạch của đường.</p>
+</div>
+<details class="note"><summary>Cách đưa file lên trang GIS</summary>
+<p>1. Mở trang GIS → <b>Tra cứu bằng toạ độ</b> → “Tải tệp tin toạ độ lên từ máy”.<br>2. Chọn file Excel vừa xuất (sheet đầu, dòng 1 là tiêu đề <b>lng | lat</b>: cột lng = X 1.1…/1.2…, cột lat = Y 5…/6…).<br>3. Bấm <b>Tìm</b>, chụp màn hình kết quả rồi đưa vào mục 2 bên dưới.</p>
+<p>Hệ toạ độ trang GIS: VN-2000 kinh tuyến trục 105°45′, múi 3°. Kết quả GIS chỉ để tham khảo, trước khi đặt cọc phải xin thông tin quy hoạch chính thức.</p>
+</details>
+</div>
+</div>
+</section>
+
+<section id="opho">
+<h2>Ô phố quy hoạch 1/2000 · Phân khu 5–8</h2>
+<p class="mut">Chỉ tiêu từng ô phố theo Quy định quản lý kèm QĐ 8252–8255/QĐ-UBND (Quận 9 cũ). Gõ ký hiệu ô như trên bản đồ quy hoạch hoặc kết quả GIS, rồi bấm “Áp vào thửa” để chuyển xuống phần tính chỉ tiêu.</p>
+<div class="grid">
+<div class="panel">
+<label for="oQ">Ký hiệu ô phố hoặc đơn vị ở</label>
+<input id="oQ" placeholder="VD 5.3.OD.19 · 7.10.11-HH · 8.2" autocomplete="off">
+<div class="row">
+<div><label for="oPk">Phân khu</label><select id="oPk"><option value="">Cả 4 phân khu</option><option value="5">Phân khu 5</option><option value="6">Phân khu 6</option><option value="7">Phân khu 7</option><option value="8">Phân khu 8</option></select></div>
+<div><label for="oCn">Chức năng</label><select id="oCn"><option value="">Tất cả</option></select></div>
+</div>
+<label for="oPh">Phường cũ (gợi ý phân khu)</label>
+<select id="oPh"><option value="">Chọn phường</option></select>
+<p class="note" id="oPhNote"></p>
+<details class="note"><summary>Cách viết ký hiệu ô mỗi phân khu</summary>
+<p><b>PK5:</b> 5.&lt;đơn vị ở&gt;.&lt;chức năng&gt;.&lt;số&gt;, VD 5.3.OD.19<br><b>PK7:</b> 7.&lt;đơn vị ở&gt;.&lt;số&gt;-&lt;chức năng&gt;, VD 7.10.11-HH<br><b>PK6:</b> bản gốc không có mã riêng, app ghép &lt;đơn vị ở&gt;-&lt;chức năng&gt;-&lt;STT trong bảng&gt;, VD 6.2-OH-24<br><b>PK8:</b> bản gốc đánh số theo từng chức năng trong đơn vị ở, app ghép 8.&lt;đơn vị ở&gt;-&lt;chức năng&gt;-&lt;số&gt;, VD 8.11-DV-2</p>
+<p>Một ký hiệu có thể ra nhiều dòng: ô hỗn hợp thường tách thành phần nhà ở, trường, cây xanh… mỗi phần một chỉ tiêu. Không chắc mã thì lọc theo đơn vị ở + chức năng rồi so số thứ tự.</p></details>
+<p class="msg" id="oMsg">Đang tải dữ liệu ô phố…</p>
+</div>
+<div>
+<div class="list" id="oList"></div>
+</div>
+</div>
+</section>
+
+<section id="chitieu">
+<h2>Chỉ tiêu thửa đất</h2>
+<p class="mut">Lấy từ ô phố (mục 2) hoặc kết quả tra GIS. App tính hệ số sử dụng đất theo lộ giới và ưu đãi (QĐQL mục 3.1–3.3), rồi ra diện tích xây dựng, số tầng, tổng sàn.</p>
+<div class="grid">
+<div class="panel">
+<label for="cO">Ô phố đang áp dụng</label>
+<input id="cO" placeholder="Bấm “Áp vào thửa” ở mục 2, hoặc gõ ký hiệu">
+<p class="note" id="cOsrc"></p>
+<div class="row">
+<div><label for="cDt">Diện tích thửa (m²)</label><input id="cDt" inputmode="decimal"></div>
+<div><label for="cNgang">Mặt tiền / ngang (m)</label><input id="cNgang" inputmode="decimal"></div>
+</div>
+<label for="cFn">Chức năng đất</label>
+<select id="cFn">
+<option>Đất ở hiện hữu (nhà ở riêng lẻ)</option>
+<option>Đất ở xây dựng mới</option>
+<option>Đất ở kết hợp kinh tế vườn (OV)</option>
+<option>Đất ở kết hợp thương mại dịch vụ</option>
+<option>Đất hỗn hợp</option>
+<option>Đất công trình công cộng</option>
+<option>Đất cây xanh / mặt nước</option>
+<option>Đất giao thông / hạ tầng kỹ thuật</option>
+<option>Đất nông nghiệp</option>
+</select>
+<label for="cLoai">Loại công trình</label>
+<select id="cLoai">
+<option value="nha">Nhà ở riêng lẻ (nhà phố, biệt thự)</option>
+<option value="du-an">Công trình / dự án trên lô lớn</option>
+</select>
+<div class="row">
+<div><label for="cHs">HSSDĐ cơ bản ô phố / GIS (lần)</label><input id="cHs" inputmode="decimal"></div>
+<div><label for="cMd">Mật độ XD theo GIS (%)</label><input id="cMd" inputmode="decimal" placeholder="để trống nếu không ghi"></div>
+</div>
+<div class="row">
+<div><label for="cTmax">Tầng cao cơ bản (tầng)</label><input id="cTmax" inputmode="numeric"></div>
+<div><label for="cCao">Chiều cao cơ bản (m)</label><input id="cCao" inputmode="decimal"></div>
+</div>
+<div class="row">
+<div><label for="cLg">Lộ giới đường tiếp cận (m)</label><input id="cLg" inputmode="decimal"></div>
+<div><label for="cCut">Phần đất vào lộ giới, theo chiều sâu (m)</label><input id="cCut" inputmode="decimal" placeholder="0"></div>
+</div>
+<div class="row">
+<div><label for="cLui">Khoảng lùi xây dựng (m)</label><input id="cLui" inputmode="decimal" placeholder="0"></div>
+<div><label for="cTh">Chiều cao mỗi tầng (m)</label><input id="cTh" inputmode="decimal" value="3.6"></div>
+</div>
+<input type="hidden" id="cTmin">
+<details id="uuDai"><summary><b>Ưu đãi HSSDĐ (dự án, QĐQL mục 3.2–3.3)</b></summary>
+<label class="ck"><input type="checkbox" id="cUa"> a) Không gian mở công cộng ≥ 30% diện tích lô</label>
+<label class="ck"><input type="checkbox" id="cUb"> b) Kết nối trực tiếp ga metro, ga đường sắt, trạm xe buýt</label>
+<label class="ck"><input type="checkbox" id="cUc"> c) Bảo tồn công trình kiến trúc có giá trị</label>
+<label class="ck"><input type="checkbox" id="cUd"> d) Lô vuông vắn ≥ 1.000 m², công trình độc lập</label>
+<label class="ck"><input type="checkbox" id="cDuong" checked> Đường tiếp giáp đã đầu tư hoàn chỉnh theo lộ giới</label>
+<div class="row">
+<div><label for="cGa">Cách ga metro / nhà ga (m)</label><input id="cGa" inputmode="decimal"></div>
+<div><label class="ck" style="margin-top:34px"><input type="checkbox" id="c2d"> Giáp ≥ 2 đường lộ giới ≥ 20 m</label></div>
+</div>
+</details>
+<div class="btns">
+<button id="bFromSo">Lấy diện tích từ mục 1</button>
+<button class="mag ai" id="bReadGis">Đọc ảnh chụp GIS</button>
+<input type="file" id="fileGis" accept="image/*" hidden>
+</div>
+<p class="msg" id="mGis"></p>
+</div>
+
+<div>
+<div class="big">
+<div class="hl"><span>Diện tích xây dựng (sàn trệt)</span><b id="rXd">–</b></div>
+<div><span>Số tầng được xây</span><b id="rT">–</b></div>
+<div><span>Tổng diện tích sàn</span><b id="rSan">–</b></div>
+<div><span>HSSDĐ áp dụng</span><b id="rHs">–</b></div>
+</div>
+<div class="panel">
+<h3>Diễn giải</h3>
+<div class="bars" id="bars"></div>
+<div class="scroll"><table><tbody id="rTbl"></tbody></table></div>
+<p class="msg" id="rWarn"></p>
+<p class="note"><b>Cách app tính.</b> HSSDĐ cơ bản theo lộ giới: ≥ 30 m → 6,0; 16–&lt;30 m → 5,0; 6–&lt;16 m → 4,0; &lt; 6 m → 3,0 (QĐQL-PK5 tr.6–7; PK6 tr.6; PK7 tr.8; PK8 tr.6–7). Nhà ở riêng lẻ không vượt HSSDĐ, chiều cao, tầng cao cơ bản của lô (QĐQL-PK5 tr.6; PK6 tr.6; PK7 tr.8; PK8 tr.6), nên app lấy mức thấp nhất giữa ô phố/GIS và lộ giới, không cộng ưu đãi. Mật độ: QĐQL chỉ ghi “tuân thủ QCVN” (QĐQL-PK5 tr.8; PK6 tr.8; PK7 tr.10; PK8 tr.8); bảng mật độ theo diện tích lô (≤ 90 m² 100%, 100 m² 90%, 200 m² 80%, 300 m² 70%, 500 m² 60%, ≥ 1.000 m² 50%) là theo QCVN 01:2021/BXD, không có trong bộ dữ liệu QĐQL, cần đối chiếu. Số tầng theo hệ số (HSSDĐ ÷ mật độ) là phép chia ước tính của app.</p>
+<p class="note">Không có trong tài liệu: bảng lộ giới → số tầng/khoảng lùi, quy định lô nhỏ hẹp, hẻm &lt; 3,5 m. Các bảng này nằm trong thân Quy chế quản lý kiến trúc TP.HCM (QĐ 81/2026) chưa chép. Số liệu đọc từ bản scan, chưa đối chiếu lần hai: quyết định quan trọng phải xem trang gốc và xin thông tin quy hoạch chính thức.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="hoso">
+<h2>Hồ sơ đã lưu</h2>
+<p class="mut">Lưu ngay trên máy này (không gửi đi đâu). Nhớ bấm “Sao lưu” để giữ một bản.</p>
+<div class="btns">
+<button class="pri" id="bSave">Lưu hồ sơ đang mở</button>
+<button id="bNew">Hồ sơ mới</button>
+<button id="bBackup">Sao lưu (chép JSON)</button>
+<button id="bRestore">Khôi phục từ JSON</button>
+</div>
+<p class="msg" id="mHs"></p>
+<div class="list" id="list"></div>
+</section>
+</main>
+<footer class="wrap">Chuyển VN-2000 → WGS84 dùng đúng tham số của trang GIS Sở QH-KT TP.HCM (kinh tuyến 105°45′, k = 0,9999, 7 tham số towgs84). Không lưu tên chủ, CCCD hay ảnh sổ.</footer>
+
+<dialog id="dlg"><h3 id="dT"></h3><p id="dP" class="mut"></p><textarea id="dTa" spellcheck="false"></textarea><div class="btns"><button class="pri" id="dOk">Xong</button><button id="dCancel">Đóng</button></div></dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{if(v==null)return NaN;const s=String(v).trim().replace(/\s/g,'').replace(',','.');return s===''?NaN:+s};
+const f=(n,d=2)=>isFinite(n)?n.toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const SAMPLE=`1  1196120.000  612080.000
+2  1196121.035  612083.864
+3  1196136.490  612079.724
+4  1196135.455  612075.860`;
+
+/* ---------- parse coordinates ---------- */
+function parsePts(txt){
+  const out=[];
+  for(let line of txt.split(/\r?\n/)){
+    line=line.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0');
+    if(/\d,\d/.test(line))line=line.replace(/(\d)\.(?=\d{3})/g,'$1').replace(/(\d),(\d)/g,'$1.$2');
+    line=line.replace(/(?<![\d.])(\d{1,3})[ .](\d{3})[ .](\d{3})(?![\d])/g,'$1$2$3');
+    line=line.replace(/(^|[^\d.])(\d{3}) (\d{3})(?![\d])/g,'$1$2$3');
+    const ns=(line.match(/\d+(?:\.\d+)?/g)||[]).map(Number);
+    const x=ns.find(n=>n>=1e6&&n<1.5e6), y=ns.find(n=>n>=3e5&&n<9e5);
+    if(x&&y&&!out.some(p=>Math.abs(p.x-x)<1e-3&&Math.abs(p.y-y)<1e-3))out.push({x,y});
+  }
+  return out;
+}
+const areaOf=p=>{let s=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];s+=a.y*b.x-b.y*a.x;}return Math.abs(s)/2};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+/* ---------- VN-2000 (GIS HCM params) -> WGS84 ---------- */
+const A=6378137,F=1/298.257223563,E2=F*(2-F),K0=0.9999,LON0=105.75*Math.PI/180;
+const TW=[-191.9044143,-39.3031827,-111.4503283,0.00928836,-0.01975479,0.00427372,0.252906278];
+function vn2wgs(N,Ee){
+  const x=Ee-500000,ep2=E2/(1-E2),M=N/K0;
+  const mu=M/(A*(1-E2/4-3*E2**2/64-5*E2**3/256));
+  const e1=(1-Math.sqrt(1-E2))/(1+Math.sqrt(1-E2));
+  const p1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1**2/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+  const C1=ep2*Math.cos(p1)**2,T1=Math.tan(p1)**2,N1=A/Math.sqrt(1-E2*Math.sin(p1)**2),R1=A*(1-E2)/(1-E2*Math.sin(p1)**2)**1.5,D=x/(N1*K0);
+  const lat=p1-(N1*Math.tan(p1)/R1)*(D**2/2-(5+3*T1+10*C1-4*C1**2-9*ep2)*D**4/24+(61+90*T1+298*C1+45*T1**2-252*ep2-3*C1**2)*D**6/720);
+  const lon=LON0+(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1**2+8*ep2+24*T1**2)*D**5/120)/Math.cos(p1);
+  const n=A/Math.sqrt(1-E2*Math.sin(lat)**2);
+  const X=n*Math.cos(lat)*Math.cos(lon),Y=n*Math.cos(lat)*Math.sin(lon),Z=n*(1-E2)*Math.sin(lat);
+  const s=Math.PI/180/3600,rx=TW[3]*s,ry=TW[4]*s,rz=TW[5]*s,k=1+TW[6]*1e-6;
+  const X2=TW[0]+k*(X-rz*Y+ry*Z),Y2=TW[1]+k*(rz*X+Y-rx*Z),Z2=TW[2]+k*(-ry*X+rx*Y+Z);
+  const pp=Math.hypot(X2,Y2);let la=Math.atan2(Z2,pp*(1-E2));
+  for(let i=0;i<6;i++){const nn=A/Math.sqrt(1-E2*Math.sin(la)**2);la=Math.atan2(Z2+E2*nn*Math.sin(la),pp);}
+  return{lat:la*180/Math.PI,lng:Math.atan2(Y2,X2)*180/Math.PI};
+}
+
+/* ---------- xlsx writer (no library) ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const [name,str] of files){
+    const nb=enc.encode(name),db=enc.encode(str),c=crc32(db);
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(8,0,true);h.setUint32(14,c,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(h.buffer),nb,db);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint32(16,c,true);ch.setUint32(20,db.length,true);ch.setUint32(24,db.length,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);
+    cen.push(new Uint8Array(ch.buffer),nb);
+    off+=30+nb.length+db.length;
+  }
+  const cs=cen.reduce((s,a)=>s+a.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)]);
+}
+const col=i=>String.fromCharCode(65+i);
+function sheetXml(rows){
+  const r=rows.map((row,ri)=>`<row r="${ri+1}">`+row.map((v,ci)=>{const ref=col(ci)+(ri+1);
+    return typeof v==='number'&&isFinite(v)?`<c r="${ref}"><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`}).join('')+'</row>').join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${r}</sheetData></worksheet>`;
+}
+function xlsx(sheets){
+  const ws=sheets.map((s,i)=>`<sheet name="${esc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('');
+  const rel=sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('');
+  const ct=sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
+  return zip([
+    ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${ct}</Types>`],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${ws}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rel}</Relationships>`],
+    ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s.rows)])
+  ]);
+}
+
+/* ---------- state ---------- */
+let pts=[];
+const FIELDS=['fTo','fThua','fAddr','fSo','fOdt','fPts','cO','cDt','cNgang','cFn','cLoai','cMd','cHs','cTmax','cCao','cTmin','cLg','cCut','cLui','cTh','cGa','cUa','cUb','cUc','cUd','cDuong','c2d'];
+const LS='qh9-hoso',LD='qh9-draft';
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const isCk=k=>$(k).type==='checkbox';
+const snapshot=()=>Object.fromEntries(FIELDS.map(k=>[k,isCk(k)?$(k).checked:$(k).value]));
+const load=o=>{for(const k of FIELDS)if(o[k]!=null){if(isCk(k))$(k).checked=!!o[k];else $(k).value=o[k]}update()};
+
+/* ---------- render part 1 ---------- */
+function drawPlot(){
+  const svg=$('svg');
+  if(pts.length<3){svg.innerHTML=`<text x="200" y="200" text-anchor="middle" fill="currentColor" font-size="16">Dán ít nhất 3 góc toạ độ</text>`;return}
+  const xs=pts.map(p=>p.y),ys=pts.map(p=>p.x);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
+  const span=Math.max(maxx-minx,maxy-miny)||1,sc=300/span,ox=200-(minx+maxx)/2*sc,oy=200+(miny+maxy)/2*sc;
+  const P=p=>[p.y*sc+ox,-p.x*sc+oy];
+  const poly=pts.map(p=>P(p).join(',')).join(' ');
+  let g='';
+  pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length],[x1,y1]=P(p),[x2,y2]=P(q),mx=(x1+x2)/2,my=(y1+y2)/2;
+    const ex=x2-x1,ey=y2-y1,l=Math.hypot(ex,ey)||1;let nx=ey/l,ny=-ex/l;
+    if(nx*(mx-200)+ny*(my-200)<0){nx=-nx;ny=-ny}
+    const tx=mx+nx*(Math.abs(nx)>.7?34:16),ty=my+ny*16+5;
+    g+=`<text x="${tx}" y="${ty}" text-anchor="middle" font-size="14" fill="var(--brown)" font-weight="600" paint-order="stroke" stroke="var(--sea)" stroke-width="4">${f(dist(p,q))} m</text>`});
+  pts.forEach((p,i)=>{const [x,y]=P(p);g+=`<circle cx="${x}" cy="${y}" r="11" fill="var(--mag)"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="13" fill="#fff" font-weight="800">${i+1}</text>`});
+  const grid=[...Array(9)].map((_,i)=>`<line x1="${i*50}" y1="0" x2="${i*50}" y2="400"/><line x1="0" y1="${i*50}" x2="400" y2="${i*50}"/>`).join('');
+  svg.innerHTML=`<g stroke="var(--ink)" stroke-opacity=".08">${grid}</g>
+  <polygon points="${poly}" fill="var(--bg)" stroke="var(--brown)" stroke-width="3" stroke-linejoin="round"/>
+  <text x="200" y="206" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)">${f(areaOf(pts),1)} m²</text>${g}
+  <g transform="translate(372,34)" fill="var(--ink)"><path d="M0,-18 L7,6 L0,1 L-7,6Z"/><text y="22" text-anchor="middle" font-size="12" font-weight="800">B</text></g>`;
+}
+function update(){
+  pts=parsePts($('fPts').value);
+  const a=pts.length>2?areaOf(pts):NaN,so=num($('fSo').value);
+  $('kArea').textContent=isFinite(a)?f(a,1)+' m²':'–';
+  if(isFinite(a)&&isFinite(so)&&so>0){const d=(a-so)/so*100;$('kDiff').innerHTML=`<span class="${Math.abs(d)<=2?'ok':'bad'}">${d>0?'+':''}${f(d,1)}%</span>`}else $('kDiff').textContent='–';
+  $('kPer').textContent=pts.length>2?f(pts.reduce((s,p,i)=>s+dist(p,pts[(i+1)%pts.length]),0),1)+' m':'–';
+  $('tPts').tBodies[0].innerHTML=pts.map((p,i)=>`<tr><td>${i+1}</td><td>${f(p.x,3)}</td><td>${f(p.y,3)}</td><td>${f(dist(p,pts[(i+1)%pts.length]))} m</td></tr>`).join('');
+  drawPlot();
+  if(pts.length>2){
+    const c=pts.reduce((s,p)=>({x:s.x+p.x/pts.length,y:s.y+p.y/pts.length}),{x:0,y:0}),w=vn2wgs(c.x,c.y);
+    $('wgs').textContent=`Tâm thửa (WGS84): ${w.lat.toFixed(6)}, ${w.lng.toFixed(6)}. Lệch nhiều so với sổ (> 2%) là có thể đọc nhầm số.`;
+  }else $('wgs').textContent='';
+  setMapLinks();
+  calc();
+  store.set(LD,snapshot());
+}
+
+/* ---------- part 3: chỉ tiêu thửa ---------- */
+function qcvnMd(s){
+  const T=[[90,100],[100,90],[200,80],[300,70],[500,60],[1000,50]];
+  if(s<=90)return 100;if(s>=1000)return 50;
+  for(let i=1;i<T.length;i++)if(s<=T[i][0]){const [a,pa]=T[i-1],[b,pb]=T[i];return pa+(pb-pa)*(s-a)/(b-a)}
+}
+/* QĐQL mục 3.1 và 3.3, giống scripts/tra_cuu.py */
+const hsLg=L=>L>=30?6:L>=16?5:L>=6?4:3;
+function hsTod(L,ga){
+  if(!isFinite(ga))return NaN;
+  if(ga<=200&&L>=30)return 12.8;
+  if(ga<=200&&L>=16)return 10;
+  if(ga>200&&ga<=400&&L>=30)return 10;
+  if(ga>200&&ga<=400&&L>=16)return 8;
+  if(ga>400&&ga<=800&&L>=30)return 8;
+  return NaN;
+}
+const minF=(...a)=>{const v=a.filter(isFinite);return v.length?Math.min(...v):NaN};
+function calc(){
+  const dt=num($('cDt').value),ng=num($('cNgang').value),md=num($('cMd').value),hs=num($('cHs').value),tmax=num($('cTmax').value),cao=num($('cCao').value),
+        lg=num($('cLg').value),cut=num($('cCut').value)||0,lui=num($('cLui').value)||0,th=num($('cTh').value)||3.6,fn=$('cFn').value,
+        loai=$('cLoai').value,ga=num($('cGa').value);
+  showOsrc();
+  const warn=[];
+  if(!(dt>0)){['rXd','rT','rSan','rHs'].forEach(k=>$(k).textContent='–');$('bars').innerHTML='';$('rTbl').innerHTML='';$('rWarn').textContent='Nhập diện tích thửa để tính.';window._calc=null;return}
+  const cutA=isFinite(ng)?cut*ng:0, dtHL=Math.max(dt-cutA,0);
+  const mq=qcvnMd(dtHL), mUse=isFinite(md)?Math.min(md,mq):mq;
+  const luiA=isFinite(ng)?lui*ng:0;
+  const xd=Math.max(Math.min(dtHL*mUse/100,dtHL-luiA),0);
+  const V=isFinite(lg)?hsLg(lg):NaN;
+  const nUd=['cUa','cUb','cUc','cUd'].filter(k=>$(k).checked).length, duAn=loai==='du-an';
+  const base=minF(hs,V);
+  const bonus=duAn&&isFinite(V)&&$('cDuong').checked?Math.min(nUd*Math.min(1,0.25*V),2):0;
+  const hsUse=isFinite(base)?base+bonus:NaN;
+  const cap=duAn&&$('cUd').checked&&isFinite(lg)?Math.max(...[hsTod(lg,ga),$('c2d').checked?8:NaN].filter(isFinite),-Infinity):NaN;
+  const tH=isFinite(hsUse)&&mUse>0?Math.floor(hsUse/(mUse/100)+1e-9):NaN;
+  const tC=isFinite(cao)&&!duAn?Math.floor(cao/th+1e-9):NaN;
+  const tang=minF(tmax,tH,tC);
+  const san=isFinite(tang)?Math.min(xd*tang,isFinite(hsUse)?dtHL*hsUse:Infinity):NaN;
+  if(/công cộng|cây xanh|giao thông|nông nghiệp/.test(fn))warn.push(`Chức năng “${fn}” không phải đất ở: thửa có thể không được cấp phép xây nhà mới. Cần xin thông tin quy hoạch chính thức.`);
+  if(/hỗn hợp/.test(fn))warn.push('Ô hỗn hợp: chỉ một phần diện tích ô là nhà ở (xem cơ cấu Phụ lục 2 ở mục 2).');
+  const odt=num($('fOdt').value);if(isFinite(odt)&&odt<xd)warn.push(`Đất ở ODT trên sổ (${f(odt,1)} m²) nhỏ hơn diện tích xây dựng: phần vượt phải chuyển mục đích sang đất ở.`);
+  if(duAn&&nUd&&!$('cDuong').checked)warn.push('Đường tiếp giáp chưa đầu tư hoàn chỉnh theo lộ giới: không được cộng ưu đãi HSSDĐ.');
+  if(!duAn&&nUd)warn.push('Nhà ở riêng lẻ không cộng ưu đãi: không vượt HSSDĐ, chiều cao, tầng cao cơ bản của lô.');
+  if(duAn&&$('cUd').checked===false&&(isFinite(ga)||$('c2d').checked))warn.push('Trần HSSDĐ gần ga / giáp 2 đường chỉ áp dụng khi lô đạt điều kiện d (vuông vắn ≥ 1.000 m², công trình độc lập).');
+  $('rXd').textContent=f(xd,1)+' m²';
+  $('rT').textContent=isFinite(tang)?tang+' tầng':'cần tầng/HSSDĐ';
+  $('rSan').textContent=isFinite(san)?f(san,1)+' m²':'–';
+  $('rHs').textContent=isFinite(hsUse)?f(hsUse,2)+' lần':'–';
+  const maxv=Math.max(dt,isFinite(san)?san:0)||1;
+  const B=[['Diện tích thửa',dt,''],['Đất hợp lệ',dtHL,''],['Diện tích XD',xd,'lim'],['Tổng sàn',san,'']].filter(b=>isFinite(b[1]));
+  $('bars').innerHTML=B.map(b=>`<div><span>${b[0]}</span><i class="${b[2]}" style="width:${Math.max(b[1]/maxv*100,1)}%"></i><b>${f(b[1],0)} m²</b></div>`).join('');
+  const rows=[
+    ['Ô phố',esc($('cO').value.trim()||'chưa chọn')],
+    ['Phần đất vào lộ giới',cutA?f(cutA,1)+' m²':'0'],
+    ['HSSDĐ cơ bản ô phố / GIS',isFinite(hs)?f(hs,2):'–'],
+    ['HSSDĐ cơ bản theo lộ giới (mục 3.1)',isFinite(V)?`${f(V,1)} (lộ giới ${f(lg,1)} m)`:'nhập lộ giới'],
+    ['Ưu đãi cộng thêm (mục 3.2)',duAn?`+${f(bonus,2)} (${nUd} điều kiện)`:'không áp dụng cho nhà riêng lẻ'],
+    ['HSSDĐ áp dụng',isFinite(hsUse)?f(hsUse,2)+' lần':'–'],
+    ['Trần HSSDĐ gần ga / 2 đường (mục 3.3)',isFinite(cap)?f(cap,1):'–'],
+    ['Mật độ theo GIS',isFinite(md)?f(md,1)+'%':'không ghi'],
+    ['Mật độ tối đa QCVN 01:2021',f(mq,1)+'%'],
+    ['Mật độ áp dụng',f(mUse,1)+'%'],
+    ['Tầng cao cơ bản ô phố',isFinite(tmax)?tmax+' tầng':'–'],
+    ['Tầng theo hệ số (HSSDĐ ÷ mật độ)',isFinite(tH)?tH+' tầng':'–'],
+    ['Tầng theo chiều cao cơ bản',isFinite(tC)?`${tC} tầng (${f(cao,0)} m ÷ ${f(th,1)} m)`:'–'],
+    ['Chiều cao ước tính',isFinite(tang)?f(tang*th,1)+' m':'–'],
+    ['Sàn tối đa theo hệ số',isFinite(hsUse)?f(dtHL*hsUse,1)+' m²':'–']];
+  if(duAn&&bonus)rows.push(['Chiều cao cộng thêm','tính trung bình 4,0 m/tầng (mục 3.2)']);
+  $('rTbl').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  $('rWarn').innerHTML=warn.length?warn.map(w=>`<span class="bad">• ${esc(w)}</span>`).join('<br>'):'<span class="ok">Không thấy điểm vướng từ số liệu đã nhập.</span>';
+  window._calc={dt,dtHL,mUse,mq,xd,tang,san,hs,hsUse,V,bonus,md,lg,fn,o:$('cO').value.trim()};
+}
+
+/* ---------- part 2: ô phố QH 1/2000 ---------- */
+let QH=null,HH={};
+const CN={OH:'Nhóm nhà ở hiện trạng',OD:'Nhóm nhà ở quy hoạch',OV:'Đất ở kết hợp kinh tế vườn, nông nghiệp sinh thái, du lịch',HH:'Hỗn hợp',MN:'Mầm non',TH:'Tiểu học',CS:'THCS',PT:'THPT',YT:'Y tế',VH:'Văn hóa',TD:'Thể dục thể thao',CC:'Dịch vụ – công cộng',DV:'Dịch vụ – công cộng',CD:'DV công cộng cấp đô thị',CX:'Cây xanh sử dụng công cộng (đơn vị ở)',XD:'Cây xanh công viên cấp đô thị',XC:'Cây xanh hành lang tuyến điện, đường sắt',HO:'Hồ ao',SR:'Sông rạch',KT:'Hạ tầng kỹ thuật',HC:'Cơ quan, trụ sở',TG:'Tôn giáo',AN:'An ninh',QP:'Quốc phòng',P:'Bãi đỗ xe',DT:'Nghiên cứu – đào tạo'};
+const cnName=c=>CN[c]||'mã gốc, tên đầy đủ xem bản QĐQL';
+const PH=[['Long Phước',[5],'PK5'],['Trường Thạnh',[5],'một phần PK5'],['Long Trường',[5],'một phần PK5'],['Thạnh Mỹ Lợi',[6,7],'một phần PK6, PK7'],['Cát Lái',[6,7],'một phần PK6, PK7'],['Bình Trưng Đông',[6,7],'một phần PK6, PK7'],['Phú Hữu',[6,7,8],'một phần PK6, PK7, PK8'],['Bình Trưng Tây',[7],'PK7'],['An Khánh',[7],'một phần PK7'],['An Phú',[7,8],'một phần PK7, PK8'],['Phước Long B',[7,8],'PK8 và một phần PK7'],['Phước Long A',[8],'PK8'],['Phước Bình',[8],'PK8'],['Tăng Nhơn Phú B',[8],'một phần PK8']];
+const dash=v=>v===''||v==null?'—':v;
+const fv=(v,d)=>typeof v==='number'?v.toLocaleString('vi-VN',{maximumFractionDigits:d}):dash(v);
+function initQH(d){
+  QH=d;HH={};for(const h of d.h)(HH[h[1]]=HH[h[1]]||[]).push(h);
+  const cns=[...new Set(d.o.map(r=>r[3]))].sort();
+  $('oCn').innerHTML='<option value="">Tất cả</option>'+cns.map(c=>`<option value="${esc(c)}">${esc(c)} · ${esc(cnName(c))}</option>`).join('');
+  $('oPh').innerHTML='<option value="">Chọn phường</option>'+PH.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join('');
+  oSearch();calc();
+}
+function oRows(){
+  if(!QH)return[];
+  const q=$('oQ').value.trim().toLowerCase(),pk=$('oPk').value,cn=$('oCn').value,ph=$('oPh').value;
+  const pks=pk?[+pk]:ph!==''?PH[ph][1]:null;
+  if(!q&&!cn)return null;
+  return QH.o.map((r,i)=>[r,i]).filter(([r])=>(!q||r[2].toLowerCase().includes(q)||r[1].toLowerCase()===q)&&(!cn||r[3]===cn)&&(!pks||pks.includes(r[0])));
+}
+function oCard([r,i]){
+  const h=r[3]==='HH'?(HH[r[2]]||[]):[];
+  return `<div class="oc"><h3>${esc(r[2])} <small class="mut">· ${esc(r[3])} ${esc(cnName(r[3]))}</small></h3>
+  <div class="chips"><span>${fv(r[5])} tầng</span><span>${fv(r[6])} m</span><span>HSSDĐ ${fv(r[7],2)}</span><span>${fv(r[4],2)} ha</span><span>dân số ${fv(r[8])}</span></div>
+  ${r[10]?`<p class="src">Ghi chú bản gốc: ${esc(r[10])}</p>`:''}
+  ${h.map(x=>`<p class="cc"><b>Cơ cấu ô hỗn hợp${x[2]!==x[1]?' ('+esc(x[2])+')':''}, tổng ${fv(x[3],2)} ha:</b> ${esc(x[4])} <span class="src">· QĐQL-PK${x[0]} tr.${esc(x[5])}</span></p>`).join('')}
+  <p class="src">PK${r[0]} · đơn vị ở ${esc(r[1])} · Nguồn: QĐQL Phân khu ${r[0]}, trang ${esc(r[9])} — số liệu tham khảo, đối chiếu bản gốc</p>
+  <button data-a="${i}">Áp vào thửa</button></div>`;
+}
+function oSearch(){
+  const R=oRows(),ph=$('oPh').value;
+  $('oPhNote').textContent=ph!==''?`${PH[ph][0]} thuộc ${PH[ph][2]} (Điều 1 các QĐ 8252–8255, tr.4). Dữ liệu không có bản đồ nên không gán được địa chỉ vào ô: cần ký hiệu ô từ bản đồ quy hoạch hoặc GIS.`:'';
+  if(!QH)return;
+  if(R===null){$('oMsg').textContent=`${QH.o.length.toLocaleString('vi-VN')} dòng ô phố, ${QH.h.length} ô hỗn hợp đã sẵn sàng. Gõ ký hiệu ô hoặc chọn chức năng để tra.`;$('oList').innerHTML='';return}
+  $('oMsg').textContent=R.length?`${R.length} dòng${R.length>40?', hiện 40 dòng đầu — gõ thêm để thu hẹp':''}.`:'Không có ô nào khớp. Thử bỏ bớt bộ lọc hoặc gõ ngắn hơn (VD 5.3 thay vì 5.3.OD.19).';
+  $('oList').innerHTML=R.slice(0,40).map(oCard).join('');
+}
+const FN_IDX=c=>c==='OH'?0:c==='OD'?1:c==='OV'?2:c==='HH'?4:/^(CX|XD|XC|HO|SR)$/.test(c)?6:/^(KT|P)$/.test(c)?7:5;
+function applyO(i){
+  const r=QH.o[i];
+  $('cO').value=r[2];
+  $('cHs').value=typeof r[7]==='number'?r[7]:'';
+  $('cTmax').value=typeof r[5]==='number'?r[5]:'';
+  $('cCao').value=typeof r[6]==='number'?r[6]:'';
+  $('cFn').selectedIndex=FN_IDX(r[3]);
+  update();location.hash='chitieu';
+}
+function showOsrc(){
+  const k=$('cO').value.trim();
+  if(!k){$('cOsrc').textContent='';return}
+  if(!QH){$('cOsrc').textContent='';return}
+  const m=QH.o.filter(r=>r[2]===k);
+  $('cOsrc').textContent=m.length?`${m.length>1?m.length+' dòng cùng ký hiệu (ô tách thành phần) — kiểm tra đúng dòng. ':''}PK${m[0][0]} · Nguồn: QĐQL Phân khu ${m[0][0]}, trang ${m[0][9]}. Số liệu tham khảo, đối chiếu bản gốc.`:'Ký hiệu này không có trong dữ liệu ô phố PK5–8.';
+}
+$('oList').onclick=e=>{const a=e.target.dataset.a;if(a!=null)applyO(+a)};
+for(const k of ['oQ','oPk','oCn','oPh'])$(k).addEventListener('input',oSearch);
+(async()=>{
+  try{
+    if(window.QH_DATA){initQH(window.QH_DATA);return}
+    const res=await fetch('data/qh.json');if(!res.ok)throw 0;
+    const rd=res.body.getReader(),parts=[];let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('oMsg').textContent=`Đang tải dữ liệu ô phố… ${Math.round(got/1024)} KB`}
+    initQH(JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer())));
+  }catch{$('oMsg').innerHTML='<span class="bad">Không tải được dữ liệu ô phố. Tải lại trang.</span>'}
+})();
+
+/* ---------- export ---------- */
+let dl=null,smp=null;
+/* chạy riêng ngoài Claude (GitHub Pages, file trên máy): tải file bằng trình duyệt */
+if(!window.claude)dl={save:async({filename,data})=>{
+  const b=data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return{status:'saved'}}};
+const fname=()=>{const t=$('fTo').value.trim(),th=$('fThua').value.trim();return `GIS_toado${t?'_to'+t:''}${th?'_thua'+th:''}.xlsx`.replace(/[^\w.\-]/g,'')};
+function workbook(){
+  const c=window._calc||{};
+  const info=[['Mục','Giá trị'],['Tờ bản đồ',$('fTo').value],['Số thửa',$('fThua').value],['Địa chỉ',$('fAddr').value],
+    ['Diện tích sổ (m²)',num($('fSo').value)],['Diện tích theo toạ độ (m²)',+areaOf(pts).toFixed(2)],
+    ['Ô phố',c.o||''],['Chức năng đất',c.fn||''],['HSSDĐ áp dụng',isFinite(c.hsUse)?+c.hsUse.toFixed(2):''],['Mật độ áp dụng (%)',c.mUse?+c.mUse.toFixed(1):''],['Diện tích xây dựng (m²)',c.xd?+c.xd.toFixed(1):''],
+    ['Số tầng',isFinite(c.tang)?c.tang:''],['Tổng sàn (m²)',isFinite(c.san)?+c.san.toFixed(1):''],['Hệ số SDĐ',isFinite(c.hs)?c.hs:'']];
+  const wgs=[['Góc','lat','lng'],...pts.map((p,i)=>{const w=vn2wgs(p.x,p.y);return[i+1,+w.lat.toFixed(7),+w.lng.toFixed(7)]})];
+  return xlsx([{name:'GIS',rows:[['lng','lat'],...pts.map(p=>[p.x,p.y])]},{name:'Chi tieu',rows:info},{name:'WGS84',rows:wgs}]);
+}
+$('bXlsx').onclick=async()=>{
+  const m=$('mSo');
+  if(pts.length<4){m.innerHTML='<span class="bad">Trang GIS cần ít nhất 4 góc toạ độ.</span>';return}
+  if(!dl){m.innerHTML='<span class="bad">Khung xem này không cho tải file. Mở app trên claude.ai, hoặc bấm “Chép bảng lng | lat” rồi dán vào Excel.</span>';return}
+  try{await dl.save({filename:fname(),data:workbook()});m.innerHTML=`<span class="ok">Đã lưu ${esc(fname())}. Bước 2: bấm “Mở trang GIS” rồi tải file này lên.</span>`}
+  catch(e){m.innerHTML=`<span class="bad">${e.code==='declined'?'Anh đã huỷ lưu file.':'Không lưu được file ('+esc(e.code||e.message)+'). Dùng nút “Chép bảng”.'}</span>`}
+};
+$('bCopy').onclick=()=>copyText('lng\tlat\n'+pts.map(p=>`${p.x}\t${p.y}`).join('\n'),'Bảng lng | lat','Đã chép. Dán vào ô A1 của Excel, lưu .xlsx rồi tải lên GIS.',$('mSo'));
+/* ---------- liên kết GIS + Google Maps ---------- */
+function wgs2vn(lat,lng){
+  const r=Math.PI/180,la=lat*r,lo=lng*r,n0=A/Math.sqrt(1-E2*Math.sin(la)**2);
+  const X2=n0*Math.cos(la)*Math.cos(lo),Y2=n0*Math.cos(la)*Math.sin(lo),Z2=n0*(1-E2)*Math.sin(la);
+  const s=Math.PI/180/3600,rx=TW[3]*s,ry=TW[4]*s,rz=TW[5]*s,k=1+TW[6]*1e-6;
+  const dx=(X2-TW[0])/k,dy=(Y2-TW[1])/k,dz=(Z2-TW[2])/k;
+  const X=dx+rz*dy-ry*dz,Y=-rz*dx+dy+rx*dz,Z=ry*dx-rx*dy+dz;
+  const p=Math.hypot(X,Y);let phi=Math.atan2(Z,p*(1-E2));
+  for(let i=0;i<6;i++){const nn=A/Math.sqrt(1-E2*Math.sin(phi)**2);phi=Math.atan2(Z+E2*nn*Math.sin(phi),p)}
+  const lam=Math.atan2(Y,X),ep2=E2/(1-E2),N=A/Math.sqrt(1-E2*Math.sin(phi)**2),T=Math.tan(phi)**2,C=ep2*Math.cos(phi)**2,Aa=(lam-LON0)*Math.cos(phi);
+  const M=A*((1-E2/4-3*E2**2/64-5*E2**3/256)*phi-(3*E2/8+3*E2**2/32+45*E2**3/1024)*Math.sin(2*phi)+(15*E2**2/256+45*E2**3/1024)*Math.sin(4*phi)-(35*E2**3/3072)*Math.sin(6*phi));
+  const e=500000+K0*N*(Aa+(1-T+C)*Aa**3/6+(5-18*T+T**2+72*C-58*ep2)*Aa**5/120);
+  const nN=K0*(M+N*Math.tan(phi)*(Aa**2/2+(5-T+9*C+4*C**2)*Aa**4/24+(61-58*T+T**2+600*C-330*ep2)*Aa**6/720));
+  return{x:nN,y:e};
+}
+function parsePos(t){
+  t=t.trim();
+  if(/goo\.gl|maps\.app/.test(t))return{err:'Link rút gọn không đọc được: mở link ra Google Maps rồi chép lại link dài hoặc dãy toạ độ.'};
+  const R=[/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,/[?&](?:q|query|ll|destination|center|viewpoint)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/,/@(-?\d+\.\d+),(-?\d+\.\d+)/,/^\s*(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{2,3}\.\d+)\s*$/];
+  for(const re of R){const m=t.match(re);if(m){const lat=+m[1],lng=+m[2];if(lat>8&&lat<12.5&&lng>104&&lng<108)return{lat,lng};return{err:'Toạ độ nằm ngoài khu vực TP.HCM, kiểm tra lại (vĩ độ đứng trước, kinh độ đứng sau).'}}}
+  return{err:'Không thấy toạ độ trong đoạn dán. Dán dạng 10.81449, 106.77675 hoặc link google.com/maps có @vĩ độ,kinh độ.'};
+}
+function centerWgs(){if(pts.length<3)return null;const c=pts.reduce((s,p)=>({x:s.x+p.x/pts.length,y:s.y+p.y/pts.length}),{x:0,y:0});return vn2wgs(c.x,c.y)}
+function setMapLinks(){
+  const w=centerWgs(),ids=['aMap','aDir','aSv'];
+  if(!w){ids.forEach(k=>$(k).removeAttribute('href'));$('gPin').textContent='Nhập toạ độ để xem vị trí.';return}
+  const ll=`${w.lat.toFixed(6)},${w.lng.toFixed(6)}`;
+  $('aMap').href=`https://www.google.com/maps/search/?api=1&query=${ll}`;
+  $('aDir').href=`https://www.google.com/maps/dir/?api=1&destination=${ll}`;
+  $('aSv').href=`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll}`;
+  $('gPin').textContent=`Tâm thửa: ${w.lat.toFixed(6)}, ${w.lng.toFixed(6)} (WGS84, đổi từ VN-2000 theo tham số trang GIS).`;
+}
+async function copyText(t,title,hint,el){
+  try{await navigator.clipboard.writeText(t);el.innerHTML=`<span class="ok">${esc(hint)}</span>`}
+  catch{openDlg(title,hint,t)}
+}
+$('bCopyTT').onclick=()=>{const t=$('fTo').value.trim(),th=$('fThua').value.trim();if(!t||!th){$('mSo').innerHTML='<span class="bad">Chưa có số tờ, số thửa ở trên.</span>';return}
+  copyText(`Tờ ${t} - Thửa ${th}${$('fAddr').value.trim()?' - '+$('fAddr').value.trim():''}`,'Tờ / thửa','Đã chép tờ, thửa. Trên GIS chọn TP Thủ Đức và phường cũ như trên sổ.',$('mSo'))};
+$('bCopyXY').onclick=()=>{if(pts.length<4){$('mSo').innerHTML='<span class="bad">GIS cần ít nhất 4 góc.</span>';return}
+  copyText(pts.map((p,i)=>`${i+1}\t${Math.trunc(p.x)}\t${Math.trunc(p.y)}`).join('\n'),'Toạ độ gõ tay','Đã chép. Trên GIS: ô trái là X (1.1…/1.2…), ô phải là Y (5…/6…), mỗi góc một dòng.',$('mSo'))};
+$('bMyMaps').onclick=async()=>{
+  const m=$('mSo');if(pts.length<3){m.innerHTML='<span class="bad">Cần ít nhất 3 góc.</span>';return}
+  const W=pts.map(p=>vn2wgs(p.x,p.y));W.push(W[0]);
+  const name=`Tờ ${$('fTo').value.trim()||'?'} thửa ${$('fThua').value.trim()||'?'}`.replace(/"/g,"'");
+  const csv=`Tên,Diện tích m2,WKT\n"${name}",${areaOf(pts).toFixed(1)},"POLYGON((${W.map(w=>`${w.lng.toFixed(7)} ${w.lat.toFixed(7)}`).join(', ')}))"\n`;
+  const fn=fname().replace('GIS_toado','MyMaps_ranh').replace('.xlsx','.csv');
+  if(!dl){openDlg('Ranh thửa cho Google My Maps','Khung xem này không lưu được file: chép đoạn này vào Notepad, lưu tên .csv rồi nhập vào My Maps.',csv);return}
+  try{await dl.save({filename:fn,data:'\ufeff'+csv});m.innerHTML=`<span class="ok">Đã lưu ${esc(fn)}. Mở Google My Maps → Nhập → chọn file → cột vị trí chọn WKT.</span>`}
+  catch(e){m.innerHTML=`<span class="bad">${e.code==='declined'?'Anh đã huỷ lưu file.':'Không lưu được file ('+esc(e.code||e.message)+').'}</span>`}
+};
+$('bFromMap').onclick=()=>{
+  const r=parsePos($('gPos').value),m=$('mMap');
+  if(r.err){m.innerHTML=`<span class="bad">${esc(r.err)}</span>`;return}
+  const c=wgs2vn(r.lat,r.lng),h=+$('gHalf').value;
+  const P=[[c.x-h,c.y-h],[c.x-h,c.y+h],[c.x+h,c.y+h],[c.x+h,c.y-h]];
+  $('fPts').value=P.map((p,i)=>`${i+1}  ${p[0].toFixed(2)}  ${p[1].toFixed(2)}`).join('\n');
+  $('fSo').value='';$('fOdt').value='';
+  update();
+  m.innerHTML=`<span class="ok">Đã tạo 4 góc quanh điểm ghim (X ${f(c.x,2)}, Y ${f(c.y,2)}). Đây là vị trí ước lượng, không phải toạ độ sổ. Bấm “Lưu file Excel toạ độ” rồi tra GIS.</span>`;
+};
+
+/* ---------- AI reading (sample capability) ---------- */
+async function readImg(file,prompt){
+  const r=await smp.json(prompt,{images:[file],modelTier:'default'});
+  return r;
+}
+$('bReadSo').onclick=()=>$('fileSo').click();
+$('bReadGis').onclick=()=>$('fileGis').click();
+$('fileSo').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  const m=$('mSo');m.textContent='Đang đọc ảnh sổ…';
+  try{
+    const r=await readImg(file,`Ảnh là trang giấy chứng nhận quyền sử dụng đất (sổ đỏ/sổ hồng) Việt Nam. Trả về JSON đúng dạng:
+{"to":"số tờ bản đồ","thua":"số thửa","dia_chi":"địa chỉ thửa đất (không phải địa chỉ chủ)","dien_tich":số m2,"dat_o":số m2 đất ở ODT hoặc null,"diem":[{"x":số,"y":số}]}
+"diem" là bảng toạ độ góc thửa VN-2000 theo thứ tự: x khoảng 1100000-1300000, y khoảng 500000-700000. Nối số có dấu cách hàng nghìn, chú ý O→0, G→6, I/l→1, S→5, B→8. Thiếu thì để null hoặc mảng rỗng. TUYỆT ĐỐI không trả tên chủ, số CCCD, địa chỉ thường trú.`);
+    if(r.to)$('fTo').value=r.to;if(r.thua)$('fThua').value=r.thua;if(r.dia_chi)$('fAddr').value=r.dia_chi;
+    if(r.dien_tich)$('fSo').value=r.dien_tich;if(r.dat_o)$('fOdt').value=r.dat_o;
+    if(Array.isArray(r.diem)&&r.diem.length)$('fPts').value=r.diem.map((p,i)=>`${i+1}  ${p.x}  ${p.y}`).join('\n');
+    update();m.innerHTML=`<span class="ok">Đã đọc ${r.diem?.length||0} góc. Soát lại từng số với sổ trước khi xuất.</span>`;
+  }catch(err){m.innerHTML=`<span class="bad">Không đọc được ảnh (${esc(err.code||err.message)}).</span>`}
+};
+$('fileGis').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  const m=$('mGis');m.textContent='Đang đọc ảnh GIS…';
+  try{
+    const r=await readImg(file,`Ảnh chụp kết quả tra cứu thông tin quy hoạch trên trang GIS Sở Quy hoạch – Kiến trúc TP.HCM. Trả về JSON:
+{"o_pho":"ký hiệu ô phố nếu có","chuc_nang":"chức năng sử dụng đất","mat_do":số % hoặc null,"tang_max":số hoặc null,"tang_min":số hoặc null,"hssdd":số hoặc null,"lo_gioi":số m hoặc null,"dien_tich":số m2 hoặc null}
+Nếu mật độ/tầng ghi dạng khoảng (VD 3-5 tầng) thì lấy tang_min, tang_max. Chỉ lấy số có trên ảnh, không đoán.`);
+    if(r.o_pho)$('cO').value=r.o_pho;if(r.mat_do!=null)$('cMd').value=r.mat_do;if(r.tang_max!=null)$('cTmax').value=r.tang_max;if(r.tang_min!=null)$('cTmin').value=r.tang_min;
+    if(r.hssdd!=null)$('cHs').value=r.hssdd;if(r.lo_gioi!=null)$('cLg').value=r.lo_gioi;if(r.dien_tich&&!$('cDt').value)$('cDt').value=r.dien_tich;
+    if(r.chuc_nang){const s=r.chuc_nang.toLowerCase(),o=[...$('cFn').options].find(o=>{const t=o.text.toLowerCase();
+      return s.includes('hỗn hợp')?t.includes('hỗn hợp'):s.includes('công cộng')||s.includes('giáo dục')||s.includes('y tế')?t.includes('công cộng'):s.includes('cây xanh')||s.includes('mặt nước')?t.includes('cây xanh'):s.includes('giao thông')?t.includes('giao thông'):s.includes('nông nghiệp')?t.includes('nông nghiệp'):s.includes('thương mại')?t.includes('thương mại'):s.includes('mới')?t.includes('mới'):t.includes('hiện hữu')});if(o)$('cFn').value=o.text}
+    update();m.innerHTML=`<span class="ok">Đã đọc: ${esc(r.chuc_nang||'chưa rõ chức năng')}. Soát lại với ảnh GIS.</span>`;
+  }catch(err){m.innerHTML=`<span class="bad">Không đọc được ảnh (${esc(err.code||err.message)}).</span>`}
+};
+
+/* ---------- hồ sơ ---------- */
+function renderList(){
+  const L=store.get(LS,[]);
+  $('list').innerHTML=L.length?L.map((h,i)=>`<div class="item"><div><b>Tờ ${esc(h.d.fTo||'?')} · Thửa ${esc(h.d.fThua||'?')}</b> <span class="mut">${esc(h.d.fAddr||'')}</span><br><small>${esc(h.t)} · ${esc(h.sum||'')}</small></div><span><button data-o="${i}">Mở</button> <button data-x="${i}">Xoá</button></span></div>`).join(''):'<p class="mut">Chưa có hồ sơ nào.</p>';
+}
+$('list').onclick=e=>{const L=store.get(LS,[]),o=e.target.dataset.o,x=e.target.dataset.x;
+  if(o!=null){load(L[o].d);location.hash='toado';$('mHs').textContent=''}
+  if(x!=null){if(e.target.dataset.sure){L.splice(x,1);store.set(LS,L);renderList()}else{e.target.dataset.sure=1;e.target.textContent='Bấm lần nữa để xoá'}}};
+$('bSave').onclick=()=>{const L=store.get(LS,[]),d=snapshot(),c=window._calc||{},now=new Date();
+  const t=`${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const i=L.findIndex(h=>h.d.fTo===d.fTo&&h.d.fThua===d.fThua&&h.d.fAddr===d.fAddr);
+  const rec={t,d,sum:`${pts.length>2?f(areaOf(pts),1)+' m²':''}${c.xd?' · XD '+f(c.xd,0)+' m²':''}${isFinite(c.tang)?' · '+c.tang+' tầng':''}`};
+  if(i>=0)L[i]=rec;else L.unshift(rec);store.set(LS,L);renderList();$('mHs').innerHTML='<span class="ok">Đã lưu.</span>'};
+$('bNew').onclick=()=>{for(const k of FIELDS){if(isCk(k))$(k).checked=k==='cDuong';else if(k==='cFn'||k==='cLoai')$(k).selectedIndex=0;else $(k).value=k==='cTh'?'3.6':''}update();location.hash='toado'};
+$('bBackup').onclick=()=>openDlg('Sao lưu hồ sơ','Chép toàn bộ đoạn này cất vào Zalo/ghi chú.',JSON.stringify(store.get(LS,[])));
+$('bRestore').onclick=()=>openDlg('Khôi phục','Dán đoạn JSON đã sao lưu rồi bấm Xong.','',v=>{try{const a=JSON.parse(v);if(!Array.isArray(a))throw 0;const L=store.get(LS,[]);store.set(LS,[...a,...L]);renderList();$('mHs').innerHTML=`<span class="ok">Đã khôi phục ${a.length} hồ sơ.</span>`}catch{$('mHs').innerHTML='<span class="bad">Đoạn dán không đúng.</span>'}});
+let dlgCb=null;
+function openDlg(t,p,v,cb){$('dT').textContent=t;$('dP').textContent=p;$('dTa').value=v;dlgCb=cb||null;$('dlg').showModal();$('dTa').select()}
+$('dOk').onclick=()=>{const v=$('dTa').value;$('dlg').close();if(dlgCb)dlgCb(v)};
+$('dCancel').onclick=()=>$('dlg').close();
+
+$('bFromSo').onclick=()=>{const a=num($('fSo').value);$('cDt').value=isFinite(a)?a:(pts.length>2?areaOf(pts).toFixed(1):'');
+  if(pts.length>=4&&!$('cNgang').value){const e=pts.map((p,i)=>dist(p,pts[(i+1)%pts.length]));$('cNgang').value=Math.min(...e).toFixed(2)}calc();store.set(LD,snapshot())};
+for(const k of FIELDS)$(k).addEventListener('input',update);
+
+/* ---------- init ---------- */
+const draft=store.get(LD,null);
+if(draft&&draft.fPts)load(draft);else{$('fPts').value=SAMPLE;$('fSo').value='64';$('fOdt').value='64';$('fTo').value='21';$('fThua').value='158';$('fAddr').value='Phước Long B, TP Thủ Đức';
+  $('cDt').value='64';$('cNgang').value='4';$('cMd').value='';$('cHs').value='4';$('cTmax').value='5';$('cTmin').value='';$('cLg').value='6';update()}
+renderList();
+if(window.claude?.use){
+  claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+  claude.use('sample').then(async s=>{if(!s)return;try{const l=await s.limits();if(l&&l.images){smp=s;document.querySelectorAll('.ai').forEach(b=>b.classList.add('on'))}}catch{}}).catch(()=>{});
+}
+}
+</script>
+<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>
