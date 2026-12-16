@@ -8,7 +8,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "16/12/2026 b";
+const APP_VER = "16/12/2026 c";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -1034,8 +1034,15 @@ function opKey(raw) {
   m = s.match(/([5-8])\.(\d{1,2})\.0*(\d{1,3}[A-Z]?)-([A-Z]{1,3})\b/);
   return m ? `${m[1]}.${m[2]}.${m[4]}.${m[3]}` : "";
 }
+/* GIS nhiều khi chỉ ghi đơn vị ở, VD "8.6" (phân khu 8, đơn vị ở 6) */
+const dvoKey = raw => { const m = String(raw || "").trim().match(/^([5-8])\s*\.\s*(\d{1,2})$/); return m ? `${m[1]}.${m[2]}` : ""; };
+function dvoInfo(d) {
+  const ks = Object.keys(OPHO).filter(k => k.startsWith(d + ".") && /\.(OH|OD)\./.test(k)); if (!ks.length) return null;
+  const rg = i => { const a = ks.map(k => OPHO[k][i]).filter(x => x != null); return a.length ? (Math.min(...a) === Math.max(...a) ? String(Math.min(...a)) : `${Math.min(...a)}–${Math.max(...a)}`).replace(/\./g, ",") : "?"; };
+  return { k: d, partial: true, pk: d[0], n: ks.length, tang: rg(0), hs: rg(2) };
+}
 function opInfo(raw) {
-  const k = opKey(raw), v = k && OPHO[k]; if (!v) return null;
+  const k = opKey(raw), v = k && OPHO[k]; if (!v) { const d = dvoKey(raw); return d ? dvoInfo(d) : null; }
   const cn = k.split(".")[2];
   return { k, tang: v[0], cao: v[1], hs: v[2], tr: v[3], cn, cnTen: CN_OP[cn] || cn, o: /^(OH|OD|OV|HH)$/.test(cn), pk: k[0] };
 }
@@ -1047,9 +1054,10 @@ function mdMax(S) {
 function buildCalc(l) {
   const S = num(l.dtSo) || num(l.area); if (!S) return null;
   const W = num(l.w), D = num(l.l), lui = num(l.luiTruoc) || 0, luiS = num(l.luiSau) || 0, lg = num(l.loGioi), odt = num(l.dtOdt);
-  const op = opInfo(l.oPho);
+  const op0 = opInfo(l.oPho), op = op0 && !op0.partial ? op0 : null;
   const why = [], warn = [];
-  if (l.oPho && !op) warn.push(`Không thấy ô phố “${l.oPho}” trong bảng QH 1/2000 phân khu 5–8. Anh ghi dạng 8.1.OH.5 (phân khu.đơn vị ở.chức năng.số ô).`);
+  if (l.oPho && !op0) warn.push(`Không thấy ô phố “${l.oPho}” trong bảng QH 1/2000 phân khu 5–8. Anh ghi dạng 8.1.OH.5 (phân khu.đơn vị ở.chức năng.số ô).`);
+  if (op0 && op0.partial) why.push(`GIS chỉ ghi đơn vị ở ${op0.k} (QH phân khu số ${op0.pk}), chưa rõ số ô. Các ô nhà ở trong đơn vị ở này: tầng cao ${op0.tang}, HSSDĐ ${op0.hs} (QĐQL-PK${op0.pk}, Phụ lục 1). App dùng tầng cao, hệ số GIS trả về; muốn chính xác anh xem số ô trên bản đồ GIS rồi gõ đủ, VD ${op0.k}.OH.5.`);
   if (op) why.push(`Ô phố ${op.k} (${op.cnTen}, QH phân khu số ${op.pk}): tầng cao ${op.tang ?? "không khống chế"}${op.cao ? `, cao ${op.cao} m` : ""}${op.hs != null ? `, HSSDĐ ${String(op.hs).replace(".", ",")}` : ""} (QĐQL-PK${op.pk}, Phụ lục 1 tr.${op.tr}).`);
   const hMax = num(l.chieuCao) || (op && op.cao) || 0;
   let md = mdMax(S); why.push(`Mật độ tối đa theo diện tích lô ${S} m²: ${md.toFixed(0)}% (QCVN 01:2021, các QĐQL phân khu dẫn chiếu).`);
@@ -1085,12 +1093,12 @@ function buildCalc(l) {
   if (l.chucNang && !/^Đất ở|hỗn hợp/i.test(l.chucNang)) warn.push(`Chức năng quy hoạch là “${l.chucNang}”: thường không được xây mới, chỉ sửa chữa, cải tạo. Cần hỏi kỹ trước khi tư vấn khách.`);
   if (odt && odt < S - 0.5) warn.push(`Đất ở chỉ ${odt} m² trên ${S} m²: muốn xây hết phải chuyển mục đích phần còn lại (tốn tiền sử dụng đất).`);
   if (W && W < 3) warn.push("Mặt tiền dưới 3 m: lô nhỏ, hẹp thường bị hạn chế số tầng. Kiểm tra quy định lô đất nhỏ.");
-  return { S, md: num(l.dtXD) ? foot / S * 100 : md, foot, tang, san, cao, hMax, hs, op, why, warn };
+  return { S, md: num(l.dtXD) ? foot / S * 100 : md, foot, tang, san, cao, hMax, hs, op, op0, why, warn };
 }
 function buildBlock(l) {
   const c = buildCalc(l); if (!c) return "";
   const r = (t, v) => `<tr><th>${t}</th><td style="white-space:normal"><b>${v}</b></td></tr>`;
-  return `<h3>Xây được gì (ước tính)</h3><div class="scroll"><table>${r("Mật độ xây dựng", c.md.toFixed(0) + "%")}${r("Diện tích xây dựng (sàn tầng trệt)", c.foot.toFixed(1) + " m²")}${c.op ? r("Ô phố QH 1/2000", esc(c.op.k) + " – " + esc(c.op.cnTen)) : ""}${c.hs ? r("Hệ số sử dụng đất", String(c.hs).replace(".", ",") + " (sàn ≤ " + (c.hs * c.S).toFixed(0) + " m²)") : ""}${r("Số tầng tối đa", c.tang ? c.tang + " tầng" : "chưa rõ")}${r("Tổng diện tích sàn", c.san ? "≈ " + c.san.toFixed(0) + " m²" : "—")}${r("Chiều cao công trình", c.cao ? (num(l.chieuCao) ? "≤ " + l.chieuCao + " m" : "≈ " + String(c.cao).replace(".", ",") + " m (ước tính)" + (c.hMax ? ", ô phố cho phép ≤ " + c.hMax + " m" : "")) : "—")}${num(l.luiTruoc) || num(l.luiSau) ? r("Khoảng lùi", [num(l.luiTruoc) ? "trước " + l.luiTruoc + " m" : "", num(l.luiSau) ? "sau " + l.luiSau + " m" : ""].filter(Boolean).join(", ")) : ""}</table></div>
+  return `<h3>Xây được gì (ước tính)</h3><div class="scroll"><table>${r("Mật độ xây dựng", c.md.toFixed(0) + "%")}${r("Diện tích xây dựng (sàn tầng trệt)", c.foot.toFixed(1) + " m²")}${c.op ? r("Ô phố QH 1/2000", esc(c.op.k) + " – " + esc(c.op.cnTen)) : c.op0 ? r("Ô phố QH 1/2000", "đơn vị ở " + esc(c.op0.k) + " (chưa rõ số ô)") : ""}${c.hs ? r("Hệ số sử dụng đất", String(c.hs).replace(".", ",") + " (sàn ≤ " + (c.hs * c.S).toFixed(0) + " m²)") : ""}${r("Số tầng tối đa", c.tang ? c.tang + " tầng" : "chưa rõ")}${r("Tổng diện tích sàn", c.san ? "≈ " + c.san.toFixed(0) + " m²" : "—")}${r("Chiều cao công trình", c.cao ? (num(l.chieuCao) ? "≤ " + l.chieuCao + " m" : "≈ " + String(c.cao).replace(".", ",") + " m (ước tính)" + (c.hMax ? ", ô phố cho phép ≤ " + c.hMax + " m" : "")) : "—")}${num(l.luiTruoc) || num(l.luiSau) ? r("Khoảng lùi", [num(l.luiTruoc) ? "trước " + l.luiTruoc + " m" : "", num(l.luiSau) ? "sau " + l.luiSau + " m" : ""].filter(Boolean).join(", ")) : ""}</table></div>
 <details class="more"><summary>✏️ Anh tự nhập / sửa chỉ tiêu (theo GIS, QH 1/2000, giấy phép)</summary><p class="note">Nhập ô nào app dùng ô đó, để trống thì app tự tính. Gõ xong là lưu.</p>
 <div><label>Ô phố QH 1/2000 (xem trên GIS, VD 8.1.OH.5)</label><input data-act="bset" data-k="oPho" data-id="${esc(l.id)}" value="${esc(l.oPho || "")}" placeholder="${/Long Trường/.test(l.ward || "") ? "5.x.OH.x" : /Phú Hữu/.test(l.ward || "") ? "6.x / 7.x / 8.x" : "8.x.OH.x"}"></div>
 <div class="g3">${[["loGioi", "Lộ giới (m)"], ["mdGIS", "Mật độ tối đa %"], ["hsdGIS", "Hệ số SDĐ"], ["tangGIS", "Tầng cao tối đa (QH)"], ["chieuCao", "Chiều cao tối đa (m)"], ["luiTruoc", "Lùi trước (m)"], ["luiSau", "Lùi sau (m)"], ["dtXD", "DT xây dựng (m²)"], ["tangTT", "Số tầng xây được"], ["sanTT", "Tổng DT sàn (m²)"]].map(([k, t]) => `<div><label>${t}</label><input inputmode="decimal" data-act="bset" data-k="${k}" data-id="${esc(l.id)}" value="${esc(l[k] || "")}"></div>`).join("")}</div></details>
@@ -1162,7 +1170,7 @@ function parseGIS(raw) {
   const tg = t.match(/t[ầa]ng\s*cao[^\d\n]{0,40}?(\d{1,2})(?:\s*(?:[-–]|đến)\s*(\d{1,2}))?/i); if (tg) o.tangGIS = tg[2] || tg[1];
   const hs = t.match(/h[ệe]\s*s[ốo]\s*s[ửu]\s*d[ụu]ng\s*đ[ấa]t[^\d\n]{0,30}?(\d{1,2}(?:[.,]\d+)?)/i); if (hs) o.hsdGIS = n(hs[1]);
   const lg = t.match(/l[ộo]\s*gi[ớo]i[^\d\n]{0,40}?(\d{1,3}(?:[.,]\d+)?)\s*m/i); if (lg) o.loGioi = n(lg[1]);
-  const opm = t.match(/\b[5-8]\s*\.\s*\d{1,2}\s*\.\s*(?:[A-Z]{1,3}\s*\.\s*\d{1,3}[A-Z]?|\d{1,3}[A-Z]?\s*-\s*[A-Z]{1,3})\b/); if (opm && opKey(opm[0].replace(/\s+/g, ""))) o.oPho = opKey(opm[0].replace(/\s+/g, ""));
+  const opm = t.match(/\b[5-8]\s*\.\s*\d{1,2}\s*\.\s*(?:[A-Z]{1,3}\s*\.\s*\d{1,3}[A-Z]?|\d{1,3}[A-Z]?\s*-\s*[A-Z]{1,3})\b/); if (opm && opKey(opm[0].replace(/\s+/g, ""))) o.oPho = opKey(opm[0].replace(/\s+/g, "")); else { const dv = t.match(/k[ýy]\s*hi[ệe]u[^\n\d]{0,20}([5-8]\s*\.\s*\d{1,2})(?![\d.])/i); if (dv) o.oPho = dvoKey(dv[1]); }
   const da = t.match(/((?:đồ\s*án|quy\s*hoạch\s*(?:phân\s*khu|chi\s*tiết))[^\n]{0,140})/i);
   const parts = [o._cn, o.mdGIS && `mật độ ≤ ${o.mdGIS}%`, o.tangGIS && `tầng cao ≤ ${o.tangGIS}`, o.hsdGIS && `HSSDĐ ${o.hsdGIS}`, o.loGioi && `lộ giới ${o.loGioi} m`, da && da[1].trim()].filter(Boolean);
   if (parts.length) o.quyHoach = parts.join("; ").slice(0, 300);
@@ -1252,7 +1260,7 @@ function gisApply(j) {
     const p = {}, v = k => r[k] != null && String(r[k]).trim() !== "" ? String(r[k]).trim() : "";
     const nb = k => { const x = v(k).replace(",", ".").match(/\d+(?:\.\d+)?/); return x ? x[0] : ""; };
     if (v("soTo") && !l.soTo) p.soTo = v("soTo"); if (v("soThua") && !l.soThua) p.soThua = v("soThua");
-    const op = opKey(v("oPho") || v("kyHieuLoDat")); if (op) p.oPho = op;
+    const op = opKey(v("oPho") || v("kyHieuLoDat")) || dvoKey(v("oPho") || v("kyHieuLoDat")); if (op && !(dvoKey(op) && opKey(l.oPho))) p.oPho = op;
     for (const k of ["mdGIS", "tangGIS", "hsdGIS", "loGioi", "chieuCao"]) if (nb(k)) p[k] = nb(k);
     if (v("chucNang")) { const g = parseGIS("Chức năng: " + v("chucNang")); if (g.chucNang) p.chucNang = g.chucNang; }
     const sum = [v("chucNang"), v("kyHieuLoDat") && "ô " + v("kyHieuLoDat"), v("doAn"), v("ghiChu")].filter(Boolean).join("; ");
@@ -1279,7 +1287,7 @@ async function gisAuto(l) {
     if (!r2.ok) throw new Error("GIS trả lỗi " + r2.status);
     info = await r2.json();
   } catch (e) {
-    say(`Chưa tra tự động được (${e.message === "Failed to fetch" || e.name === "TypeError" ? "trang GIS không cho app gọi trực tiếp" : e.message}). Anh bấm “Mở trang GIS” để tra tay, rồi chụp màn hình kết quả đưa vào app.`); return;
+    say(`Chưa tra tự động được (${e.message === "Failed to fetch" || e.name === "TypeError" ? "trang GIS không cho app gọi trực tiếp" : / 40[13]$/.test(e.message) ? "cổng GIS đòi đăng nhập, app không tự vào được" : e.message}). Anh bấm “Mở trang GIS” để tra tay, rồi chụp màn hình kết quả đưa vào app.`); return;
   }
   const P = parcel ? { soTo: parcel.SoTo ?? parcel.soTo, soThua: parcel.SoThua ?? parcel.soThua, dt: parcel.DienTich ?? parcel.dienTich } : {};
   const lines = [], rows = [];
@@ -1492,7 +1500,7 @@ ${row("Tỉnh/Thành", "Hồ Chí Minh")}${row("Phường cũ", ward)}${row("S�
 ${!l.soTo || !l.soThua ? `<p class="note">${quick ? "Chưa có tờ/thửa. Có sổ thì bấm “Chụp / chọn ảnh sổ” ở trên." : "Chưa có tờ/thửa. Bấm “Sửa” ở căn → mục Thông tin sổ để dán chữ từ sổ."}</p>` : ""}
 ${co}
 ${gisPts(l) ? `<button class="btn" style="width:100%;margin-bottom:6px" data-act="gisExcel">📄 Xuất file Excel toạ độ cho trang GIS</button><p class="note">Lưu file vào <b>Tệp</b>. Trên trang GIS chọn tìm theo toạ độ → <b>Tải tệp tin toạ độ lên từ máy</b> → chọn file → bấm <b>Tìm</b>.</p>` : ""}
-<button class="btn ghost" style="width:100%;margin-bottom:6px" data-act="gisAuto">⚡ Tra GIS tự động (theo ghim / toạ độ sổ)</button><div id="gisAuto"></div>
+<button class="btn ghost" style="width:100%;margin-bottom:6px" data-act="gisAuto">⚡ Thử tra GIS tự động (cổng GIS thường đòi đăng nhập)</button><div id="gisAuto"></div>
 <h3>Đưa kết quả GIS vào app</h3><p class="note">Tra xong trên trang GIS: <b>chụp màn hình</b> bảng kết quả rồi bấm nút dưới, hoặc chép chữ kết quả dán vào ô. App tự lấy chức năng đất, mật độ, tầng cao, hệ số, lộ giới và tính lại “Xây được gì”.</p>
 <label class="btn" style="width:100%;text-align:center">📷 Chọn ảnh chụp màn hình kết quả GIS<input type="file" accept="image/*" multiple hidden data-act="ocrGis"></label>
 <textarea id="gisBox" placeholder="Hoặc dán chữ kết quả tra GIS vào đây" style="margin-top:8px"></textarea>
