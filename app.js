@@ -8,7 +8,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "16/12/2026 c";
+const APP_VER = "16/12/2026 d";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -1171,10 +1171,15 @@ function parseGIS(raw) {
   const hs = t.match(/h[ệe]\s*s[ốo]\s*s[ửu]\s*d[ụu]ng\s*đ[ấa]t[^\d\n]{0,30}?(\d{1,2}(?:[.,]\d+)?)/i); if (hs) o.hsdGIS = n(hs[1]);
   const lg = t.match(/l[ộo]\s*gi[ớo]i[^\d\n]{0,40}?(\d{1,3}(?:[.,]\d+)?)\s*m/i); if (lg) o.loGioi = n(lg[1]);
   const opm = t.match(/\b[5-8]\s*\.\s*\d{1,2}\s*\.\s*(?:[A-Z]{1,3}\s*\.\s*\d{1,3}[A-Z]?|\d{1,3}[A-Z]?\s*-\s*[A-Z]{1,3})\b/); if (opm && opKey(opm[0].replace(/\s+/g, ""))) o.oPho = opKey(opm[0].replace(/\s+/g, "")); else { const dv = t.match(/k[ýy]\s*hi[ệe]u[^\n\d]{0,20}([5-8]\s*\.\s*\d{1,2})(?![\d.])/i); if (dv) o.oPho = dvoKey(dv[1]); }
+  const to = t.match(/s[ốo]\s*t[ờo](?:\s*b[ảa]n\s*đ[ồo])?\s*(?:s[ốo])?\s*[:.]?\s*(\d{1,4})\b/i); if (to) o.soTo = to[1];
+  const th = t.match(/s[ốo]\s*th[ửu]a\s*(?:đ[ấa]t)?\s*(?:s[ốo])?\s*[:.]?\s*(\d{1,5})\b/i); if (th) o.soThua = th[1];
+  const pkm = t.match(/ph[âa]n\s*khu\s*s[ốo]\s*([5-8])\b/i), qd = t.match(/\b(825[2-5])\s*\/\s*Q[ĐD]/i);
+  const pkn = pkm ? pkm[1] : qd ? String(+qd[1] - 8247) : "";
+  if (pkn) o._pk = `Phân khu số ${pkn} (QĐ ${8247 + +pkn}/QĐ-UBND)`;
   const da = t.match(/((?:đồ\s*án|quy\s*hoạch\s*(?:phân\s*khu|chi\s*tiết))[^\n]{0,140})/i);
-  const parts = [o._cn, o.mdGIS && `mật độ ≤ ${o.mdGIS}%`, o.tangGIS && `tầng cao ≤ ${o.tangGIS}`, o.hsdGIS && `HSSDĐ ${o.hsdGIS}`, o.loGioi && `lộ giới ${o.loGioi} m`, da && da[1].trim()].filter(Boolean);
+  const parts = [o._cn, o.mdGIS && `mật độ ≤ ${o.mdGIS}%`, o.tangGIS && `tầng cao ≤ ${o.tangGIS}`, o.hsdGIS && `HSSDĐ ${o.hsdGIS}`, o.loGioi && `lộ giới ${o.loGioi} m`, o._pk, o.soTo && o.soThua && `tờ ${o.soTo} thửa ${o.soThua}`, !o._pk && da && da[1].trim()].filter(Boolean);
   if (parts.length) o.quyHoach = parts.join("; ").slice(0, 300);
-  delete o._cn; return o;
+  delete o._cn; delete o._pk; return o;
 }
 /* Đọc chữ từ ảnh ngay trên máy (Tesseract, tiếng Việt). Ảnh không gửi đi đâu. */
 let ocrWorker = null;
@@ -1310,7 +1315,7 @@ async function gisAuto(l) {
 }
 function showGis() {
   gisParsed = parseGIS(($("#gisBox") || {}).value || ""); const o = gisParsed, out = $("#gisOut"), msg = $("#gisMsg");
-  const names = [["chucNang", "Chức năng SDĐ"], ["oPho", "Ô phố QH 1/2000"], ["mdGIS", "Mật độ tối đa %"], ["tangGIS", "Tầng cao tối đa"], ["hsdGIS", "Hệ số SDĐ"], ["loGioi", "Lộ giới (m)"], ["quyHoach", "Tóm tắt"]];
+  const names = [["soTo", "Số tờ"], ["soThua", "Số thửa"], ["chucNang", "Chức năng SDĐ"], ["oPho", "Ô phố QH 1/2000"], ["mdGIS", "Mật độ tối đa %"], ["tangGIS", "Tầng cao tối đa"], ["hsdGIS", "Hệ số SDĐ"], ["loGioi", "Lộ giới (m)"], ["quyHoach", "Tóm tắt"]];
   const got = names.filter(([k]) => o[k]);
   if (msg) msg.textContent = got.length ? "App đọc được (anh so lại với trang GIS):" : "Chưa thấy chỉ tiêu nào. Anh chụp rõ phần bảng kết quả (chức năng, mật độ, tầng cao, lộ giới).";
   if (out) out.innerHTML = got.length ? `<div class="scroll"><table>${got.map(([k, t]) => `<tr><th>${t}</th><td style="white-space:normal">${esc(o[k])}</td></tr>`).join("")}</table></div><button class="btn" style="width:100%;margin-top:8px" data-act="saveGis">Lưu vào căn</button>` : "";
@@ -1715,7 +1720,7 @@ document.addEventListener("click", async e => {
     case "arAmen": { const l = find(L, id), t = l && arLine(l); if (!t) { toast("Chưa có tiện ích nào để thêm"); break; } patch("listings", l, { amen: [l.amen, "Gần " + t].filter(Boolean).join("; ").slice(0, 400) }); toast("Đã thêm vào ô Tiện ích"); renderSheet(); break; }
     case "quickQH": QT = { id: "_quick" }; openSheet({ kind: "QH", id: "_quick" }); break;
     case "quickGps": locate((pos, acc) => { QT = { ...(QT || { id: "_quick" }), lat: +pos.lat.toFixed(6), lng: +pos.lng.toFixed(6), acc }; delete QT.soPts; if (sheet && sheet.id === "_quick") renderSheet(); }); break;
-    case "quickSave": { const q = QT || {}; const { id, acc, ...f } = q; draft = { ...blankL(), alley: "Chưa rõ", legal: "Khác", ownerType: "Chưa rõ", ...f, approx: false }; openSheet({ kind: "editL" }); toast("Anh điền giá, loại hẻm… rồi Lưu."); break; }
+    case "quickSave": { const q = QT || {}; const { id, acc, ...f } = q; draft = { ...blankL(), alley: "Chưa rõ", legal: "Khác", ownerType: "Chưa rõ", ...f, approx: false, surveyDate: f.surveyDate || (acc != null ? today() : "") }; openSheet({ kind: "editL" }); toast("Anh điền giá, loại hẻm… rồi Lưu."); break; }
     case "saveGis": if (sheet.id === "_quick") { if (gisParsed) Object.assign(QT, gisParsed); toast("Đã ghi kết quả. Bấm “Lưu thành căn mới” để giữ lại."); renderSheet(); break; } { const l = find(L, sheet.id); if (!l || !gisParsed) break; const { ...f2 } = gisParsed; patch("listings", l, f2); toast("Đã lưu kết quả quy hoạch vào căn"); openSheet({ kind: "L", id: l.id }); break; }
     case "calcL": { const l = find(L, sheet.id); if (l) { calcFromListing(l); closeSheet(); toolTab = "calc"; go("tools"); } break; }
     case "useLand": calc.dgDat = v; renderView(); break;
