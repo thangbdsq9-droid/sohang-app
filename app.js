@@ -8,7 +8,7 @@ const ALLEYS = ["Mặt tiền", "Hẻm xe hơi", "Hẻm 3–5m", "Hẻm xe máy"
 const LEGAL = ["Sổ hồng riêng", "Sổ đỏ", "Sổ chung", "Vi bằng", "Đang làm sổ", "Khác"];
 const STATUS = ["Đang bán", "Đã cọc", "Đã bán", "Ngưng"];
 const STC = ["#b3203f", "#d08700", "#1f7a4d", "#8c8285"];
-const APP_VER = "16/12/2026 e";
+const APP_VER = "16/12/2026 f";
 const SRC = ["Khảo sát", "Chợ Tốt", "Đại Thế Kỷ", "Zalo", "Batdongsan", "Facebook", "Giới thiệu", "Khác"];
 const OWNER = ["Chính chủ", "Môi giới", "Chuyên gia", "Chưa rõ"];
 const DIRS = ["", "Đông", "Tây", "Nam", "Bắc", "Đông Nam", "Đông Bắc", "Tây Nam", "Tây Bắc"];
@@ -627,9 +627,9 @@ ${sug.length ? `<h3>Đầu chủ trong kho chưa có trong danh bạ (${sug.leng
 /* ---------- Trang Công cụ ---------- */
 let toolTab = "calc", importMsg = "";
 function viewTools() {
-  const tabs = [["calc", "Tính giá"], ["val", "So sánh giá"], ["fb", "Zalo & Facebook"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
+  const tabs = [["calc", "Tính giá"], ["val", "So sánh giá"], ["fb", "Zalo & Facebook"], ["qh", "Quy hoạch"], ["stat", "Thống kê"], ["data", "Dữ liệu"]];
   return `<h2>Công cụ</h2><button class="btn" style="width:100%;margin-bottom:10px" data-act="quickQH">🔎 Tra quy hoạch nhanh (đứng tại lô đất / ảnh sổ)</button><div class="seg">${tabs.map(([k, t]) => `<button class="${toolTab === k ? "on" : ""}" data-act="toolTab" data-v="${k}">${t}</button>`).join("")}</div>
-${toolTab === "calc" ? viewCalc() : toolTab === "val" ? viewVal() : toolTab === "fb" ? viewFb() : toolTab === "stat" ? viewStat() : viewData()}`;
+${toolTab === "calc" ? viewCalc() : toolTab === "val" ? viewVal() : toolTab === "fb" ? viewFb() : toolTab === "stat" ? viewStat() : toolTab === "qh" ? viewQHT() : viewData()}`;
 }
 /* ---------- Tính giá nhà, đất (phương pháp chi phí) ----------
    Giá = giá trị đất + giá trị nhà còn lại (+ thang máy, nội thất).
@@ -1026,11 +1026,13 @@ const CHUCNANG = ["", "Đất ở hiện hữu", "Đất ở mới", "Đất h�
 const MD_TABLE = [[90, 100], [100, 90], [200, 70], [300, 60], [500, 50], [1000, 40]];
 const TANG_LG = [[0, 3.5, 3], [3.5, 16, null], [16, Infinity, 6]];
 const hsLG = lg => lg >= 30 ? 6 : lg >= 16 ? 5 : lg >= 6 ? 4 : 3;
-const CN_OP = { OH: "nhóm nhà ở hiện trạng", OD: "nhóm nhà ở quy hoạch", OV: "nhà ở kết hợp kinh tế vườn", HH: "đất hỗn hợp", CX: "cây xanh", XD: "cây xanh / mặt nước", MN: "trường mầm non", TH: "trường tiểu học", CS: "trường THCS", PT: "trường THPT", YT: "y tế", VH: "văn hoá", TD: "thể dục thể thao", DV: "dịch vụ", CC: "công cộng", HC: "hành chính", TG: "tôn giáo", CD: "công trình đầu mối", DT: "dịch vụ đô thị", BX: "bến xe", P: "bãi đậu xe", KT: "hạ tầng kỹ thuật", TT: "trung tâm", DL: "du lịch", LC: "lâu dài", BV: "bệnh viện", SR: "sông rạch" };
+const CN_OP = { OH: "nhóm nhà ở hiện trạng", OD: "nhóm nhà ở quy hoạch", OV: "nhà ở kết hợp kinh tế vườn", HH: "đất hỗn hợp", CX: "cây xanh", XD: "cây xanh / mặt nước", MN: "trường mầm non", TH: "trường tiểu học", CS: "trường THCS", PT: "trường THPT", YT: "y tế", VH: "văn hoá", TD: "thể dục thể thao", DV: "dịch vụ", CC: "công cộng", HC: "hành chính", TG: "tôn giáo", CD: "công trình đầu mối", DT: "dịch vụ đô thị", BX: "bến xe", P: "bãi đậu xe", KT: "hạ tầng kỹ thuật", TT: "trung tâm", DL: "du lịch", LC: "lâu dài", BV: "bệnh viện", SR: "sông rạch", XC: "cây xanh hành lang tuyến điện / đường sắt", HO: "hồ ao", AN: "an ninh", QP: "quốc phòng" };
 /* "8.1.OH.05", "8.1 OH 5", "7.1.5-OH" → "8.1.OH.5" */
 function opKey(raw) {
   const s = String(raw || "").toUpperCase().replace(/\s+/g, ".").replace(/\.+/g, ".");
   let m = s.match(/([5-8])\.(\d{1,2})\.([A-Z]{1,3})\.?0*(\d{1,3}[A-Z]?)\b/);
+  if (m) return `${m[1]}.${m[2]}.${m[3]}.${m[4]}`;
+  m = s.match(/([5-8])\.(\d{1,2})-([A-Z]{1,3})-0*(\d{1,3}[A-Z]?)\b/);
   if (m) return `${m[1]}.${m[2]}.${m[3]}.${m[4]}`;
   m = s.match(/([5-8])\.(\d{1,2})\.0*(\d{1,3}[A-Z]?)-([A-Z]{1,3})\b/);
   return m ? `${m[1]}.${m[2]}.${m[4]}.${m[3]}` : "";
@@ -1046,6 +1048,50 @@ function opInfo(raw) {
   const k = opKey(raw), v = k && OPHO[k]; if (!v) { const d = dvoKey(raw); return d ? dvoInfo(d) : null; }
   const cn = k.split(".")[2];
   return { k, tang: v[0], cao: v[1], hs: v[2], tr: v[3], cn, cnTen: CN_OP[cn] || cn, o: /^(OH|OD|OV|HH)$/.test(cn), pk: k[0] };
+}
+/* ---------- Công cụ → Quy hoạch: tra ô phố, máy tính HSSDĐ (theo QĐQL phân khu 5–8 mục 3.1–3.3) ---------- */
+let QHT = { q: "", cn: "", lg: "", ud: 0, ga: "", hai: false };
+const opCode = k => { const [p, d, cn, n] = k.split("."); return p === "7" ? `${p}.${d}.${n}-${cn}` : p === "5" ? `${p}.${d}.${cn}.${/^\d$/.test(n) ? "0" + n : n}` : `${p}.${d}-${cn}-${n}`; };
+function opSearch(q, cn) {
+  const raw = String(q || "").trim(); if (!raw) return [];
+  const ex = opKey(raw), d = dvoKey(raw), Q = raw.toUpperCase().replace(/\s+/g, "");
+  let ks = Object.keys(OPHO);
+  ks = ex ? ks.filter(k => k === ex) : d ? ks.filter(k => k.startsWith(d + ".")) : ks.filter(k => k.includes(Q) || opCode(k).includes(Q));
+  if (cn) ks = ks.filter(k => k.split(".")[2] === cn);
+  const nk = k => k.split(".").map(x => /^\d+$/.test(x) ? x.padStart(3, "0") : x).join(".");
+  return ks.sort((a, b) => nk(a) < nk(b) ? -1 : 1);
+}
+const hsCoBan = L => L >= 30 ? 6 : L >= 16 ? 5 : L >= 6 ? 4 : 3;
+function hsTod(L, ga) {
+  if (ga == null || isNaN(ga)) return null;
+  if (ga <= 200 && L >= 30) return 12.8; if (ga <= 200 && L >= 16) return 10;
+  if (ga > 200 && ga <= 400 && L >= 30) return 10; if (ga > 200 && ga <= 400 && L >= 16) return 8;
+  if (ga > 400 && ga <= 800 && L >= 30) return 8; return null;
+}
+const vn = x => String(x).replace(".", ",");
+function qhtOut() {
+  const hits = opSearch(QHT.q, QHT.cn), n = 60;
+  const t1 = !QHT.q.trim() ? `<p class="note">Gõ ký hiệu ô (VD 8.6.OH.5, 7.10.11-HH, 5.3.OD.19) hoặc đơn vị ở (VD 8.6, 7.10) để xem cả đơn vị ở.</p>`
+    : !hits.length ? `<div class="warn">Không thấy ô “${esc(QHT.q)}” trong bảng phân khu 5–8. PK6, PK8 bản gốc chỉ đánh số thứ tự trong từng chức năng của đơn vị ở, nên ghi dạng 8.11-DV-2 hoặc 8.11.DV.2.</div>`
+    : `<div class="scroll"><table><tr><th>Ô phố</th><th>Chức năng</th><th>Tầng</th><th>Cao (m)</th><th>HSSDĐ</th><th>Nguồn</th></tr>${hits.slice(0, n).map(k => { const v = OPHO[k], cn = k.split(".")[2]; return `<tr><td><b>${esc(opCode(k))}</b></td><td style="white-space:normal">${esc(CN_OP[cn] || cn)}</td><td>${v[0] ?? "—"}</td><td>${v[1] ?? "—"}</td><td>${v[2] != null ? vn(v[2]) : "—"}</td><td>PK${k[0]} tr.${esc(v[3])}</td></tr>`; }).join("")}</table></div><p class="note">${hits.length} ô${hits.length > n ? ` (hiện ${n})` : ""}. PK6, PK8 bản gốc không có mã ô riêng: số cuối là số thứ tự trong bảng của chức năng đó. Ô hỗn hợp (HH) chỉ ghi chỉ tiêu phần nhà ở.</p>`;
+  const L = num(QHT.lg); let t2 = `<p class="note">Nhập lộ giới để tính.</p>`;
+  if (L) {
+    const V = hsCoBan(L), ud = +QHT.ud || 0, bonus = Math.min(ud * Math.min(1, 0.25 * V), 2), tod = hsTod(L, QHT.ga === "" ? null : num(QHT.ga));
+    t2 = `<div class="scroll"><table><tr><th>HSSDĐ cơ bản (V)</th><td><b>${vn(V)}</b> (lộ giới ${vn(L)} m)</td></tr>${ud ? `<tr><th>Cộng ưu đãi</th><td>${ud} điều kiện × min(1,0; 0,25×V) = <b>+${vn(+bonus.toFixed(2))}</b> → <b>${vn(+(V + bonus).toFixed(2))}</b></td></tr>` : ""}${tod != null ? `<tr><th>Trần gần ga (${vn(num(QHT.ga))} m)</th><td><b>${vn(tod)}</b>, chỉ khi lô vuông vắn ≥ 1.000 m², công trình độc lập</td></tr>` : QHT.ga !== "" ? `<tr><th>Trần gần ga</th><td>Không thuộc trường hợp trong bảng (mục 3.3)</td></tr>` : ""}${QHT.hai && L >= 20 ? `<tr><th>Giáp ≥ 2 đường ≥ 20 m</th><td>Trần <b>8,0</b> (mục 3.3)</td></tr>` : ""}</table></div>
+${ud ? `<p class="note">Chiều cao cộng thêm tính trung bình 4,0 m/tầng. Đường chưa đầu tư hoàn chỉnh theo lộ giới thì không được cộng ưu đãi.</p>` : ""}`;
+  }
+  return `<h3>Kết quả ô phố</h3>${t1}<h3>Hệ số sử dụng đất</h3>${t2}`;
+}
+function viewQHT() {
+  const cns = ["", "OH", "OD", "OV", "HH", "CX", "XD", "MN", "TH", "CS", "PT", "YT", "VH", "TD", "DV", "CC", "HC", "TG"];
+  return `<p class="note">Chỉ tiêu QH phân khu 1/2000 số 5, 6, 7, 8 (TP Thủ Đức, Q9 cũ), chép từ Quy định quản lý kèm QĐ 8252–8255/QĐ-UBND. Mỗi số có trang PDF để đối chiếu bản gốc. Số liệu đọc từ bản scan: việc quan trọng thì kiểm tra lại trang gốc.</p>
+<h3>Tra ô phố</h3><div class="g2"><div><label>Ký hiệu ô / đơn vị ở</label><input data-qht="q" value="${esc(QHT.q)}" placeholder="VD 8.6.OH.5 hoặc 7.10"></div><div><label>Chức năng</label><select data-qht="cn">${cns.map(c => `<option value="${c}" ${QHT.cn === c ? "selected" : ""}>${c ? c + " – " + (CN_OP[c] || c) : "Tất cả"}</option>`).join("")}</select></div></div>
+<h3>Máy tính hệ số sử dụng đất</h3><div class="g2"><div><label>Lộ giới (m)</label><input data-qht="lg" inputmode="decimal" value="${esc(QHT.lg)}"></div><div><label>Cách ga metro (m, nếu có)</label><input data-qht="ga" inputmode="decimal" value="${esc(QHT.ga)}"></div>
+<div><label>Số điều kiện ưu đãi đạt</label><select data-qht="ud">${[0, 1, 2, 3, 4].map(i => `<option ${+QHT.ud === i ? "selected" : ""}>${i}</option>`).join("")}</select></div><div><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-qht="hai" ${QHT.hai ? "checked" : ""}>Giáp ≥ 2 đường</label></div></div>
+<details class="more"><summary>4 điều kiện ưu đãi (mục 3.2)</summary><p class="note">a) Không gian mở công cộng ≥ 30% diện tích lô · b) Kết nối trực tiếp ga metro / ga đường sắt / trạm xe buýt · c) Bảo tồn công trình kiến trúc có giá trị · d) Lô vuông vắn, ≥ 1.000 m², công trình độc lập. Mỗi điều kiện cộng min(1,0; 0,25×V), tổng ưu đãi ≤ 2,0. Nhà phố thông thường hầu như không đạt.</p></details>
+<div id="qhtOut">${qhtOut()}</div>
+<h3>Quy tắc chung (QĐQL mục 3)</h3><p class="note">Lộ giới ≥ 30 m: 6,0 · 16–30 m: 5,0 · 6–16 m: 4,0 · dưới 6 m: 3,0. Lô giáp nhiều đường: lấy đường lớn nếu bề rộng lô tại ranh lộ giới đường lớn ≥ 3,0 m, không thì theo đường hệ số thấp. Nhà ở riêng lẻ không vượt HSSDĐ, chiều cao, tầng cao cơ bản của lô. Nguồn: QĐQL-PK5 tr.6–9; PK6 tr.6–8; PK7 tr.8–10; PK8 tr.6–8.</p>
+<div class="warn">Tài liệu <b>không có</b>: bảng lộ giới → số tầng / chiều cao / khoảng lùi; mật độ theo diện tích lô; quy định lô nhỏ, hẹp, hẻm dưới 3,5 m. Các QĐQL chỉ ghi mật độ “tuân thủ QCXDVN”, khoảng lùi “theo thuyết minh và bản vẽ đồ án”. Phần thân Quy chế QĐ 81/2026 có các bảng này nhưng chưa có file.</div>`;
 }
 function mdMax(S) {
   if (S <= MD_TABLE[0][0]) return MD_TABLE[0][1];
@@ -1817,6 +1863,7 @@ document.addEventListener("input", e => {
   if (t.dataset.fw && draft) { const s = new Set(draft.needWards || []); t.checked ? s.add(t.dataset.fw) : s.delete(t.dataset.fw); draft.needWards = [...s]; return; }
   if (t.dataset.act === "pasteLoc" && draft) { const p = parseLoc(t.value); const m = $("#locMsg"); if (p) { draft.lat = p.lat; draft.lng = p.lng; draft.approx = false; m.textContent = `Đã ghim: ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`; } else if (t.value) m.textContent = "Chưa đọc được tọa độ. Dán dạng 10.8123, 106.7712."; return; }
   if (t.dataset.filter) { const k = t.dataset.filter, pos = t.selectionStart; if (k === "text") F.text = t.value; else if (k === "sort") F.sort = t.value; else if (k === "ctext") CF.text = t.value; else if (k === "ptext") PF.text = t.value; renderView(); const n = document.querySelector(`[data-filter="${k}"]`); if (n && n.tagName === "INPUT") { n.focus(); n.setSelectionRange(pos, pos); } return; }
+  if (t.dataset.qht) { QHT[t.dataset.qht] = t.type === "checkbox" ? t.checked : t.value; const o = $("#qhtOut"); if (o) o.innerHTML = qhtOut(); return; }
   if (t.dataset.calc) { const k = t.dataset.calc; calc[k] = t.type === "checkbox" ? t.checked : t.value; if (k === "ket") { calc.dgXD = String(KETCAU.find(x => x[0] === t.value)[1]); } if (k !== "dt" || true) { const pos = t.selectionStart; renderView(); const n2 = document.querySelector(`[data-calc="${k}"]`); if (n2 && n2.tagName === "INPUT" && n2.type !== "checkbox") { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (_) {} } } return; }
   if (t.dataset.val) { val[t.dataset.val] = t.value; const k = t.dataset.val, pos = t.selectionStart; renderView(); const n = document.querySelector(`[data-val="${k}"]`); if (n) { n.focus(); if (n.tagName === "INPUT") n.setSelectionRange(pos, pos); } return; }
   if (t.id === "mapSearch") { clearTimeout(drawMarkers._t); drawMarkers._t = setTimeout(() => drawMarkers(), 250); }
