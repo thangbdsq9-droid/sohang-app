@@ -1,5 +1,5 @@
 // App quy hoạch Q9: lưu sẵn khung app + dữ liệu ô phố để mở được khi mất sóng.
-const V = "quyhoach-v1";
+const V = "quyhoach-v2";
 const SHELL = ["./", "index.html", "data/qh.json", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("quyhoach-") && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

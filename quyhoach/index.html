@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App quy hoạch Q9</title>
-<meta name="claude:search" content="Công cụ quy hoạch thửa đất cho môi giới nhà đất: nhập hoặc chụp bảng toạ độ VN-2000 trên sổ đỏ, sổ hồng, vẽ hình thửa, tính diện tích và xuất file Excel lng/lat để tải lên trang GIS tra cứu quy hoạch. Tra chỉ tiêu ô phố quy hoạch phân khu 1/2000 (tầng cao, chiều cao, hệ số sử dụng đất, cơ cấu ô hỗn hợp) kèm số trang nguồn. Tính hệ số sử dụng đất theo lộ giới và ưu đãi, diện tích xây dựng, số tầng, tổng sàn. Mở vị trí thửa trên Google Maps, chỉ đường, Street View, xuất ranh thửa cho Google My Maps, hoặc dán vị trí ghim Google Maps để ra toạ độ VN-2000 tra GIS. Giao diện kiểu bản đồ địa chính.">
+<meta name="claude:search" content="Công cụ quy hoạch thửa đất cho môi giới nhà đất: nhập hoặc chụp bảng toạ độ VN-2000 trên sổ đỏ, sổ hồng, vẽ hình thửa, tính diện tích và xuất file Excel lng/lat để tải lên trang GIS tra cứu quy hoạch. Tra chỉ tiêu ô phố quy hoạch phân khu 1/2000 (tầng cao, chiều cao, hệ số sử dụng đất, cơ cấu ô hỗn hợp) kèm số trang nguồn. Tính hệ số sử dụng đất theo lộ giới và ưu đãi, diện tích xây dựng, số tầng, tổng sàn. Nhận kết quả tra cứu từ trang GIS bằng nút dấu trang hoặc dán chữ. Mở vị trí thửa trên Google Maps, chỉ đường, Street View, xuất ranh thửa cho Google My Maps, hoặc dán vị trí ghim Google Maps để ra toạ độ VN-2000 tra GIS. Giao diện kiểu bản đồ địa chính.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#a8551b">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -256,6 +256,20 @@ footer{padding:22px 0 40px;font-size:13px;color:var(--mut)}
 <input type="file" id="fileGis" accept="image/*" hidden>
 </div>
 <p class="msg" id="mGis"></p>
+<div class="link" id="gisIn">
+<h3>Lấy kết quả từ trang GIS</h3>
+<p class="note">Tra thửa trên GIS xong, bấm nút <b>Gửi kết quả GIS về app</b> (cài 1 lần, xem bên dưới). Hoặc chọn cả khung kết quả trên GIS, chép rồi dán vào đây.</p>
+<textarea id="gTxt" spellcheck="false" placeholder="Dán kết quả tra cứu GIS vào đây…" style="min-height:90px"></textarea>
+<div class="btns"><button class="pri" id="bGisRead">Đọc kết quả GIS</button><button id="bGisPaste">Dán từ bộ nhớ</button></div>
+<p class="msg" id="mGisIn"></p>
+<div class="list" id="gList"></div>
+<details class="note"><summary><b>Cài nút “Gửi kết quả GIS về app”</b> (làm 1 lần)</summary>
+<p>Nút này là một dấu trang (bookmark). Bấm nó khi đang ở trang GIS: nút tự mở các ô chức năng, chép chức năng đất, tầng cao, mật độ, hệ số, ký hiệu ô và toạ độ vào bộ nhớ. Sau đó anh mở app, bấm <b>Dán từ bộ nhớ</b>.</p>
+<p><b>Máy tính:</b> kéo nút này thả lên thanh dấu trang: <a class="btn" id="aBm" href="#">Gửi kết quả GIS về app</a></p>
+<p><b>iPhone (Safari):</b> 1. Bấm <button id="bCopyBm">Chép mã nút</button> 2. Mở trang bất kỳ, bấm Chia sẻ → <b>Thêm dấu trang</b>, đặt tên “Gửi GIS về app” → Lưu. 3. Mở Dấu trang → <b>Sửa</b> → chọn dấu trang vừa tạo → xoá địa chỉ cũ, dán mã vừa chép → Xong. 4. Lần sau ở trang GIS: bấm ô địa chỉ → chọn dấu trang “Gửi GIS về app”.</p>
+<p><b>Android (Chrome):</b> làm như trên (⋮ → ☆ để tạo dấu trang, rồi sửa địa chỉ thành mã đã chép). Lần sau ở trang GIS: gõ “Gửi GIS” vào ô địa chỉ rồi chọn dấu trang đó.</p>
+</details>
+</div>
 </div>
 
 <div>
@@ -683,12 +697,97 @@ $('fileGis').onchange=async e=>{
 Nếu mật độ/tầng ghi dạng khoảng (VD 3-5 tầng) thì lấy tang_min, tang_max. Chỉ lấy số có trên ảnh, không đoán.`);
     if(r.o_pho)$('cO').value=r.o_pho;if(r.mat_do!=null)$('cMd').value=r.mat_do;if(r.tang_max!=null)$('cTmax').value=r.tang_max;if(r.tang_min!=null)$('cTmin').value=r.tang_min;
     if(r.hssdd!=null)$('cHs').value=r.hssdd;if(r.lo_gioi!=null)$('cLg').value=r.lo_gioi;if(r.dien_tich&&!$('cDt').value)$('cDt').value=r.dien_tich;
-    if(r.chuc_nang){const s=r.chuc_nang.toLowerCase(),o=[...$('cFn').options].find(o=>{const t=o.text.toLowerCase();
-      return s.includes('hỗn hợp')?t.includes('hỗn hợp'):s.includes('công cộng')||s.includes('giáo dục')||s.includes('y tế')?t.includes('công cộng'):s.includes('cây xanh')||s.includes('mặt nước')?t.includes('cây xanh'):s.includes('giao thông')?t.includes('giao thông'):s.includes('nông nghiệp')?t.includes('nông nghiệp'):s.includes('thương mại')?t.includes('thương mại'):s.includes('mới')?t.includes('mới'):t.includes('hiện hữu')});if(o)$('cFn').value=o.text}
+    if(r.chuc_nang)$('cFn').selectedIndex=fnIdx(r.chuc_nang);
     update();m.innerHTML=`<span class="ok">Đã đọc: ${esc(r.chuc_nang||'chưa rõ chức năng')}. Soát lại với ảnh GIS.</span>`;
   }catch(err){m.innerHTML=`<span class="bad">Không đọc được ảnh (${esc(err.code||err.message)}).</span>`}
 };
 
+/* ---------- nhận kết quả từ trang GIS (dán chữ / nút dấu trang) ---------- */
+function fnIdx(s){s=String(s||'').toLowerCase();
+  return /hỗn hợp/.test(s)?4:/thương mại/.test(s)?3:/kinh tế vườn/.test(s)?2:
+    /công cộng|giáo dục|y tế|trường|văn hóa|văn hoá|thể dục|tôn giáo|cơ quan|trụ sở|dịch vụ|an ninh|quốc phòng/.test(s)?5:
+    /cây xanh|mặt nước|sông|suối|kênh|rạch|hồ/.test(s)?6:/giao thông|đường|hạ tầng|bãi đỗ/.test(s)?7:/nông nghiệp/.test(s)?8:
+    /xây dựng mới|ở mới|quy hoạch/.test(s)?1:0}
+function parseGisText(raw){
+  const L=String(raw).replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const nv=v=>{const m=String(v??'').replace(/(\d),(\d)/g,'$1.$2').match(/\d+(?:\.\d+)?/);return m?+m[0]:NaN};
+  const val=i=>{const p=L[i].split(/:\s*/);return (p.length>1&&p.slice(1).join(':').trim())||L[i+1]||''};
+  const o={blocks:[],lot:NaN,doAn:[],ptsTxt:''};let cur=null,da='';
+  for(let i=0;i<L.length;i++){const x=L[i];
+    if(/^toạ độ:?$|^tọa độ:?$/i.test(x)){o.ptsTxt=L.slice(i+1).join('\n');break}
+    if(/^diện tích lô đất/i.test(x))o.lot=nv(val(i));
+    else if(/^•/.test(x)){da=x.replace(/^•\s*/,'');o.doAn.push(da)}
+    else if(/^ô chức năng$/i.test(x)){cur={kh:'',cn:'',dt:NaN,da};o.blocks.push(cur);if(L[i+1]&&!/^chức năng/i.test(L[i+1]))cur.kh=L[i+1]}
+    else if(/^s[ốo] t[ờo]/i.test(x))o.to=String(nv(val(i))||'');
+    else if(/^s[ốo] th[ửu]a/i.test(x))o.thua=String(nv(val(i))||'');
+    else if(!cur)continue;
+    else if(/^chức năng sử dụng đất/i.test(x))cur.cn=val(i);
+    else if(/^diện tích/i.test(x))cur.dt=nv(val(i));
+    else if(/^tầng cao/i.test(x)){const v=val(i),m=v.match(/(\d+)\s*(?:[-–]|đến)\s*(\d+)/);if(m){cur.tmin=+m[1];cur.tmax=+m[2]}else if(isFinite(nv(v)))cur.tmax=nv(v)}
+    else if(/^mật độ/i.test(x)){const v=nv(val(i));if(isFinite(v))cur.md=v}
+    else if(/^(hệ số|hssdđ)/i.test(x)){const v=nv(val(i));if(isFinite(v))cur.hs=v}
+    else if(/^chiều cao/i.test(x)){const v=nv(val(i));if(isFinite(v))cur.cao=v}
+    else if(/^ký hiệu/i.test(x))cur.kh=val(i);
+  }
+  if(!o.blocks.length){/* chữ chép kiểu khác: dò theo từ khoá trên cả đoạn */
+    const t=L.join('\n'),g=re=>{const m=t.match(re);return m?m:null};
+    const b={kh:'',cn:'',dt:NaN,da:''};
+    const cn=g(/chức năng[^:\n]*[:\n]\s*([^\n]+)/i);if(cn)b.cn=cn[1].trim();
+    const tg=g(/tầng\s*cao[^\d\n]{0,30}(\d{1,2})(?:\s*(?:[-–]|đến)\s*(\d{1,2}))?/i);if(tg){if(tg[2]){b.tmin=+tg[1];b.tmax=+tg[2]}else b.tmax=+tg[1]}
+    const md=g(/mật\s*độ[^\d\n]{0,30}(\d{1,3}(?:[.,]\d+)?)\s*%/i);if(md)b.md=nv(md[1]);
+    const hs=g(/(?:hệ\s*số\s*(?:sử\s*dụng\s*đất|sdđ)|hssdđ)[^\d\n]{0,30}(\d{1,2}(?:[.,]\d+)?)/i);if(hs)b.hs=nv(hs[1]);
+    const kh=g(/ký\s*hiệu[^:\n]*[:\n]\s*([^\n]+)/i);if(kh)b.kh=kh[1].trim();
+    if(b.cn||isFinite(b.tmax)||isFinite(b.md)||isFinite(b.hs))o.blocks.push(b);
+  }
+  const has=b=>isFinite(b.tmax)||isFinite(b.md)||isFinite(b.hs);
+  const score=b=>(has(b)?2e6:0)+(/nhà ở|đất ở|hỗn hợp/i.test(b.cn)?1e6:0)+(isFinite(b.dt)?b.dt:0);
+  o.best=o.blocks.length?o.blocks.indexOf([...o.blocks].sort((a,b)=>score(b)-score(a))[0]):-1;
+  return o;
+}
+let gisRes=null;
+function gisCard(b,i){
+  const chips=[isFinite(b.tmax)?`${isFinite(b.tmin)?b.tmin+'–':''}${b.tmax} tầng`:'',isFinite(b.md)?`mật độ ${fv(b.md,1)}%`:'',isFinite(b.hs)?`HSSDĐ ${fv(b.hs,2)}`:'',isFinite(b.cao)?`cao ${fv(b.cao,1)} m`:'',isFinite(b.dt)?`${fv(b.dt,1)} m²`:''].filter(Boolean);
+  return `<div class="oc"><h3>${esc(b.kh||'Ô không ghi ký hiệu')} <small class="mut">· ${esc(b.cn||'chưa rõ chức năng')}</small></h3>
+  ${chips.length?`<div class="chips">${chips.map(c=>`<span>${esc(c)}</span>`).join('')}</div>`:'<p class="src">GIS không ghi chỉ tiêu cho ô này.</p>'}
+  ${b.da?`<p class="src">${esc(b.da)}</p>`:''}
+  <button data-g="${i}" class="${i===gisRes.best?'pri':''}">${i===gisRes.best?'Đang dùng ô này':'Dùng ô này'}</button></div>`;
+}
+function gisApply(i,quiet){
+  const b=gisRes.blocks[i];if(!b)return;
+  $('cO').value=b.kh||'';
+  $('cTmax').value=isFinite(b.tmax)?b.tmax:'';$('cTmin').value=isFinite(b.tmin)?b.tmin:'';
+  $('cMd').value=isFinite(b.md)?b.md:'';
+  if(isFinite(b.hs))$('cHs').value=b.hs;
+  if(isFinite(b.cao))$('cCao').value=b.cao;
+  if(b.cn)$('cFn').selectedIndex=fnIdx(b.cn);
+  gisRes.best=i;$('gList').innerHTML=gisRes.blocks.map(gisCard).join('');
+  update();
+  if(!quiet)$('mGisIn').innerHTML=`<span class="ok">Đã áp ô ${esc(b.kh||i+1)} vào phần tính bên phải.${isFinite(b.hs)?'':' GIS không ghi hệ số sử dụng đất: app giữ hệ số ô phố / lộ giới.'}</span>`;
+}
+function gisRead(txt){
+  const m=$('mGisIn');gisRes=parseGisText(txt);
+  if(!gisRes.blocks.length){$('gList').innerHTML='';m.innerHTML='<span class="bad">Không thấy chỉ tiêu quy hoạch trong đoạn dán. Trên GIS bấm mở ô chức năng (mũi tên) cho hiện “Tầng cao, Mật độ” rồi chép lại, hoặc dùng nút “Gửi kết quả GIS về app”.</span>';return}
+  const notes=[];
+  const P=gisRes.ptsTxt?parsePts(gisRes.ptsTxt):[];
+  if(P.length>=3){$('fPts').value=P.map((p,k)=>`${k+1}  ${p.x}  ${p.y}`).join('\n');notes.push(`lấy ${P.length} góc toạ độ đã tra`)}
+  if(gisRes.to&&!$('fTo').value)$('fTo').value=gisRes.to;
+  if(gisRes.thua&&!$('fThua').value)$('fThua').value=gisRes.thua;
+  if(isFinite(gisRes.lot)&&!num($('cDt').value)){$('cDt').value=gisRes.lot;notes.push(`diện tích lô ${f(gisRes.lot,1)} m²`)}
+  gisApply(gisRes.best,true);
+  const b=gisRes.blocks[gisRes.best];
+  m.innerHTML=`<span class="ok">Đọc được ${gisRes.blocks.length} ô chức năng${gisRes.doAn.length?' ('+esc(gisRes.doAn.join('; '))+')':''}. App tự chọn ô ${esc(b.kh||b.cn||'')}${notes.length?', '+notes.join(', '):''}. Thửa nằm trên nhiều ô thì bấm “Dùng ô này” để đổi.</span>`;
+}
+$('gList').onclick=e=>{const g=e.target.dataset.g;if(g!=null)gisApply(+g)};
+$('bGisRead').onclick=()=>gisRead($('gTxt').value);
+$('bGisPaste').onclick=async()=>{
+  try{const t=await navigator.clipboard.readText();if(!t)throw 0;$('gTxt').value=t;gisRead(t)}
+  catch{$('gTxt').focus();$('mGisIn').innerHTML='<span class="bad">Máy chưa cho app đọc bộ nhớ: nhấn giữ vào ô trên → Dán, rồi bấm “Đọc kết quả GIS”.</span>'}
+};
+$('gTxt').addEventListener('paste',()=>setTimeout(()=>gisRead($('gTxt').value),0));
+const BM=`(async()=>{if(!/gisxaydung\\.tphcm\\.gov\\.vn/.test(location.host)){alert('Mở trang GIS Sở QH-KT, tra thửa xong rồi bấm nút này.');return}for(const d of document.querySelectorAll('div.cursor-pointer.pr-2')){const b=d.closest('div.border'),w=b&&b.parentElement;if(w&&/Ô chức năng/.test(w.innerText)&&!/Thông tin:/.test(w.innerText))d.click()}await new Promise(r=>setTimeout(r,900));const t=document.body.innerText,a=t.indexOf('Thông tin thửa đất');if(a<0){alert('Chưa thấy kết quả tra cứu. Tra thửa xong rồi bấm lại.');return}const e=t.indexOf('\\nLayers',a);let s='[GIS-QH9]\\n'+t.slice(a,e>a?e:a+8000);const v=[...document.querySelectorAll('input')].map(i=>i.value.trim()).filter(x=>/^\\d{6,7}(\\.\\d+)?$/.test(x));if(v.length>=6){s+='\\nToạ độ:';for(let i=0;i+1<v.length;i+=2)s+='\\n'+(i/2+1)+' '+v[i]+' '+v[i+1]}try{await navigator.clipboard.writeText(s);alert('Đã chép kết quả GIS. Mở App quy hoạch Q9, mục 3, bấm Dán từ bộ nhớ.')}catch(_){prompt('Chép toàn bộ đoạn này rồi dán vào app:',s)}})()`;
+$('aBm').href='javascript:'+encodeURIComponent(BM);
+$('aBm').onclick=e=>{e.preventDefault();$('mGisIn').innerHTML='<span class="ok">Kéo nút này lên thanh dấu trang. Bấm ở đây không có tác dụng.</span>'};
+$('bCopyBm').onclick=()=>copyText('javascript:'+encodeURIComponent(BM),'Mã nút “Gửi kết quả GIS về app”','Đã chép mã nút. Tạo dấu trang mới rồi dán mã này vào ô địa chỉ (URL) của dấu trang.',$('mGisIn'));
 /* ---------- hồ sơ ---------- */
 function renderList(){
   const L=store.get(LS,[]);
